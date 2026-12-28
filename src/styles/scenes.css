@@ -57,3 +57,4 @@
 @media (max-height: 340px) and (min-aspect-ratio: 1) { .side { gap: 3px; } }
 @media (max-height: 520px) and (max-width: 899px) { .maker > .row:not(.more) { position: sticky; z-index: 1; bottom: -18px; margin: 0 -18px; padding: 8px 18px 10px; background: #0d1229; box-shadow: 0 -1px 0 rgb(223 230 251 / .14); } .maker { padding: 14px 18px 18px; } }
 @media (max-width: 379px) { .maker .two { grid-template-columns: 1fr; } .maker .whom button { font-size: 15px; padding: 0 6px; } }
+@media (pointer: coarse) { @keyframes word { from { opacity: 0; transform: translateY(12px); } } }

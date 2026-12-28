@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
-import url from '../assets/goat.bin?url';
+import liteUrl from '../assets/goat-lite.bin?url';
+import fullUrl from '../assets/goat.bin?url';
 import size from '../config/goat.json';
 import { bytes } from '../lib/file';
 import { rng, smooth } from './util';
@@ -25,7 +26,7 @@ export function createGoat(env: THREE.Texture, time: { value: number }, px: { va
   };
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), coat); mesh.frustumCulled = false; body.add(mesh);
   // шерсть: кілька прозорих шарів, у кожному видно кінчики волосинок
-  const LAYERS = mobile ? 10 : 18, furU = { uLen: { value: 1 } }, pelt = coat.clone(), fur = new THREE.Mesh(new THREE.InstancedBufferGeometry(), pelt); pelt.side = THREE.FrontSide; fur.frustumCulled = false; fur.renderOrder = 1; fur.layers.set(1); // у віддзеркаленні шерсть не потрібна
+  const LAYERS = mobile ? 9 : 18, furU = { uLen: { value: 1 } }, pelt = coat.clone(), fur = new THREE.Mesh(new THREE.InstancedBufferGeometry(), pelt); pelt.side = THREE.FrontSide; fur.frustumCulled = false; fur.renderOrder = 1; fur.layers.set(1); // у віддзеркаленні шерсть не потрібна
   pelt.onBeforeCompile = (s, rr) => {
     coat.onBeforeCompile(s, rr); Object.assign(s.uniforms, furU);
     s.vertexShader = s.vertexShader.replace('attribute float aHead;', 'attribute float aHead;attribute float aFur;attribute float aL;uniform float uLen;varying float vL;varying float vF;')
@@ -74,13 +75,13 @@ export function createGoat(env: THREE.Texture, time: { value: number }, px: { va
       l=fract(uTime*(.75+d.x*.6)+d.y);s=d.x;float h=d.z;p.y+=l*(.48+.42*d.x)*h;p.x-=l*l*.5*h+.03;p.x+=sin(uTime*7.+d.y*30.+l*5.)*.045*l;p.z+=cos(uTime*6.+d.x*30.+l*4.)*.05*l;
       vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;float sc=length(modelMatrix[0].xyz);gl_PointSize=(.25*h*(1.-l*.72)*smoothstep(0.,.12,l)+.015)*sc*uK*uPx*projectionMatrix[1][1]*420./-m.z;}`,
     fragmentShader: `varying float l;varying float s;void main(){float k=max(0.,1.-length(gl_PointCoord-.5)*2.);vec3 c=mix(vec3(1.,.62,.16),vec3(1.,.2,.03),smoothstep(.05,.55,l));c=mix(c,vec3(.62,.04,.02),smoothstep(.5,1.,l));gl_FragColor=vec4(c*k*k*(1.-l)*.40,1.);}` })); fire.frustumCulled = false; body.add(fire);
-  const light = new THREE.PointLight('#ffa45c', 0, 12, 1.6); light.position.set(1.9, 2.9, 1.7); group.add(light);
+
 
   const look = new THREE.Vector2(); let blink = 2, busy: gsap.core.Timeline | null = null;
   return {
-    group, mesh, k: { v: 0 }, quality: 2,
+    group, mesh, k: { v: 0 }, rich: 1,
     async load() {
-      const b = await bytes(url), n = size.v, p = new Int16Array(b, 0, n * 3), m = new Int8Array(b, n * 6, n * 3), ix = new Uint16Array(b.slice(n * 9)), P = new Float32Array(n * 3), C = new Float32Array(n * 3), H = new Float32Array(n), c = new THREE.Color();
+      const b = await bytes(mobile ? liteUrl : fullUrl), n = (mobile ? size.lite : size.full).v, p = new Int16Array(b, 0, n * 3), m = new Int8Array(b, n * 6, n * 3), ix = new Uint16Array(b.slice(n * 9)), P = new Float32Array(n * 3), C = new Float32Array(n * 3), H = new Float32Array(n), c = new THREE.Color();
       const F = new Float32Array(n), cream = new THREE.Color('#f1e4d0'), tan = new THREE.Color('#c9772f'), rust = new THREE.Color('#8f3b14'), coal = new THREE.Color('#1d100d'), pink = new THREE.Color('#c98a78'), gauss = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
       for (let i = 0; i < n; i++) {
         const x = (p[i * 3] / 32767) * 3.5, y = (p[i * 3 + 1] / 32767) * 3.5, z = (p[i * 3 + 2] / 32767) * 3.5, az = Math.abs(z), h = headness(x, y), wob = Math.sin(x * 7 + Math.sin(z * 9) * 1.4) * 0.06 + Math.sin(y * 13 + x * 5) * 0.03; P.set([x, y, z], i * 3); H[i] = h;
@@ -99,8 +100,8 @@ export function createGoat(env: THREE.Texture, time: { value: number }, px: { va
     step(dt: number, t: number, lx: number, ly: number, calm: boolean) {
       if (!group.visible) return; const wx = calm ? 0 : Math.sin(t * 0.37) * 0.22 + Math.sin(t * 0.83) * 0.08, wy = calm ? 0 : Math.sin(t * 0.51) * 0.07; look.lerp(new THREE.Vector2(lx * 0.5 + wx, ly * 0.28 + wy), 1 - Math.exp(-dt * 4));
       u.uYaw.value = -look.x + 0.12; u.uPitch.value = -look.y; head.rotation.set(0, u.uYaw.value, u.uPitch.value, 'YXZ'); blink -= dt; if (blink < -0.13) blink = 1.8 + Math.random() * 3.6; const shut = blink < 0 ? Math.sin((-blink / 0.13) * Math.PI) : 0; for (const l of lids) l.o.rotation.x = l.s * (0.12 + shut * 1.2);
-      fur.visible = group.scale.x > 1.1 || !mobile; fur.geometry.instanceCount = group.scale.x > 1.1 ? Math.round(LAYERS * [0.5, 0.75, 1][this.quality]) : 6; 
-      bell.position.y = 1.8 + body.position.y * 0.12; light.intensity = 11 * this.k.v * group.scale.x * (calm ? 1 : 0.9 + 0.1 * Math.sin(t * 9) * Math.sin(t * 5.3));
+      fur.geometry.instanceCount = group.scale.x > 1.1 ? Math.round(LAYERS * this.rich) : mobile ? 2 : 6; 
+      bell.position.y = 1.8 + body.position.y * 0.12;
     },
   };
 }

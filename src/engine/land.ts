@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake';
 import { fbm, noise, ridge, rng, smooth } from './util';
 
 /** Озеро — овал навколо цифр; далі береги, пагорби й гори */
@@ -101,6 +102,7 @@ export function createForest(count: number, flash: { value: THREE.Color }, time:
     h.scale.setScalar(s); h.position.set(x, y, z); h.rotation.y = -x * 0.012 + (r() - 0.5) * 0.5; village.add(h);
     glow.push(x, y + 0.8 * s, z + 1.2);
   }
+  bake(village);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3));
   village.add(new THREE.Points(gg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uPx: { value: 1 } },
     vertexShader: `uniform float uTime;varying float a;void main(){vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(160.,projectionMatrix[1][1]*2600./-m.z);a=.85+.15*sin(uTime*3.+position.x);}`,

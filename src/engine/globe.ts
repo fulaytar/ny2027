@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake } from './bake';
 import { rng } from './util';
 
 /** Снігова куля: усередині хатинка й ялинки, сніжинки мають вагу й справді кружляють від струсу */
@@ -24,13 +25,14 @@ export function createGlobe(env: THREE.Texture, count: number, px: { value: numb
   const gab = new THREE.Shape([new THREE.Vector2(-0.6, 0), new THREE.Vector2(0.6, 0), new THREE.Vector2(0, 0.62)]); add(new THREE.ExtrudeGeometry(gab, { depth: 0.8, bevelEnabled: false }).translate(0, 0, -0.4), log, 0, 0.76, 0);
   for (const s of [-1, 1]) { const f = add(new THREE.BoxGeometry(1.05, 0.13, 1.16), snow, s * 0.36, 1.13, 0); f.rotation.z = -s * 0.8; }
   add(new THREE.BoxGeometry(0.17, 0.5, 0.17), dark, 0.36, 1.35, -0.12); add(new THREE.BoxGeometry(0.22, 0.07, 0.22), snow, 0.36, 1.62, -0.12); add(new THREE.PlaneGeometry(0.24, 0.26), win, -0.33, 0.46, 0.53); add(new THREE.PlaneGeometry(0.24, 0.26), win, 0.36, 0.46, 0.53); add(new THREE.PlaneGeometry(0.24, 0.5), dark, 0.02, 0.27, 0.53); add(new THREE.CircleGeometry(0.1, 20), win, 0, 0.98, 0.415);
-  const glow = new THREE.PointLight('#ff9d45', 5, 4.5, 1.6); glow.position.set(0.05, 0.4, 1.0); h.add(glow);
+ 
   // ялинки
   const fir = new THREE.MeshStandardMaterial({ color: '#1f5a44', roughness: 0.85, flatShading: true });
   for (const [x, z, s] of [[-1.05, 0.2, 1.25], [-1.55, -0.45, 0.95], [-0.62, -0.75, 1.5], [1.42, -0.42, 1.12], [1.5, 0.55, 0.62], [-1.4, 0.85, 0.6]]) {
     const t = new THREE.Group(); t.position.set(x, floor + 0.26, z); t.scale.setScalar(s); ball.add(t);
     for (let i = 0; i < 4; i++) { const q = 0.42 - i * 0.092, y = 0.26 + i * 0.26; add(new THREE.ConeGeometry(q, 0.46, 9), fir, 0, y, 0, t).rotation.y = i; add(new THREE.ConeGeometry(q * 0.74, 0.27, 9), snow, 0, y + 0.1, 0, t).rotation.y = i; }
   }
+  bake(ball);
   // сніжинки всередині
   const p = new Float32Array(count * 3), v = new Float32Array(count * 3), ground = (x: number, z: number) => floor + 0.36 - (x * x + z * z) * 0.055;
   for (let i = 0; i < count; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 2.1; p.set([Math.cos(a) * q, ground(Math.cos(a) * q, Math.sin(a) * q), Math.sin(a) * q], i * 3); }

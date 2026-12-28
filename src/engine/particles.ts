@@ -44,7 +44,7 @@ export class Fireworks {
     this.points.frustumCulled = false;
   }
   private put(p: THREE.Vector3, vx: number, vy: number, vz: number, g: number, born: number, life: number, size: number, drag: number, c: [number, number, number], trail: number, step: number) {
-    for (let k = 0; k <= trail; k++) { const i = this.i; this.o.setXYZ(i, p.x, p.y, p.z); this.v.setXYZW(i, vx, vy, vz, g); this.d.setXYZW(i, born, life, size, drag); this.c.setXYZW(i, c[0], c[1], c[2], k * step); this.i = (i + 1) % this.max; }
+    for (let k = 0; k <= trail; k++) { const i = this.i; this.o.setXYZ(i, p.x, p.y, p.z); this.v.setXYZW(i, vx, vy, vz, g); this.d.setXYZW(i, born, life, size, drag); this.c.setXYZW(i, c[0], c[1], c[2], k * step); this.i = (i + 1) % this.max; this.fresh++; }
   }
   launch(target: THREE.Vector3, delay = 0, power = 1, kind: BurstKind = this.kinds[Math.floor(this.r() * this.kinds.length)], hue?: number, rise = 1) {
     const HUES = this.hues, r = this.r, t0 = this.time.value + delay, T = (1.05 + r() * 0.35) * rise, c = HUES[(hue ?? Math.floor(r() * HUES.length)) % HUES.length], c2 = HUES[Math.floor(r() * HUES.length)];
@@ -62,9 +62,14 @@ export class Fireworks {
       this.put(target, x * sp, yy * sp, z * sp, g, at, life, size * (0.8 + 0.3 * power), drag, col, Math.max(1, Math.round(tr * Math.min(1, this.density + 0.25))), st);
       if (kind === 'crackle' && i % 2 === 0) { const e = (1 - Math.exp(-drag * 1.1)) / drag; P.set(target.x + x * sp * e, target.y + yy * sp * e - (g * (1.1 - e)) / drag, target.z + z * sp * e); for (let j = 0; j < 3; j++) this.put(P, (r() - 0.5) * 7, (r() - 0.5) * 7, (r() - 0.5) * 7, 3, at + 1.05 + r() * 0.35, 0.3 + r() * 0.35, 0.16, 3, [1, 0.9, 0.7], 1, 0.03); }
     }
-    this.booms.push({ t: at, pos: target.clone(), color: new THREE.Color(...c), power }); this.flush();
+    this.booms.push({ t: at, pos: target.clone(), color: new THREE.Color(...c), power });
   }
   /** Іскри з точки — коли торкнулися цифр чи ялинки */
-  sparkle(p: THREE.Vector3, n = 60) { const r = this.r, t = this.time.value; for (let i = 0; i < n; i++) this.put(p, (r() - 0.5) * 9, r() * 7, (r() - 0.5) * 7 + 2, 9, t, 0.5 + r() * 0.8, 0.075, 2.2, this.hues[r() < 0.7 ? 0 : 1], 2, 0.03); this.flush(); }
-  private flush() { for (const a of [this.o, this.v, this.d, this.c]) a.needsUpdate = true; }
+  sparkle(p: THREE.Vector3, n = 60) { const r = this.r, t = this.time.value; for (let i = 0; i < n; i++) this.put(p, (r() - 0.5) * 9, r() * 7, (r() - 0.5) * 7 + 2, 9, t, 0.5 + r() * 0.8, 0.075, 2.2, this.hues[r() < 0.7 ? 0 : 1], 2, 0.03); }
+  /** Раз на кадр: у відеокарту йдуть тільки нові іскри, а не весь буфер */
+  flush() {
+    if (!this.fresh) return; const n = Math.min(this.fresh, this.max), from = (this.i - n + this.max) % this.max, parts: [number, number][] = from + n <= this.max ? [[from, n]] : [[from, this.max - from], [0, n - this.max + from]];
+    for (const a of [this.o, this.v, this.d, this.c]) { for (const [s, k] of parts) a.addUpdateRange(s * a.itemSize, k * a.itemSize); a.needsUpdate = true; } this.fresh = 0;
+  }
+  private fresh = 0;
 }

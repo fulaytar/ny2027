@@ -3,10 +3,10 @@ import { themeOf, type ThemeId } from '../config/themes';
 import { ThemePick } from './bits';
 import { usePop } from './usePop';
 
-export interface Settings { snow: number; fire: number; sound: boolean; quality: 0 | 1 | 2 | null; calm: boolean; theme: ThemeId }
+export interface Settings { snow: number; fire: number; sound: boolean; quality: 1 | 2 | null; calm: boolean; theme: ThemeId }
 export const DEFAULTS: Settings = { snow: 0.7, fire: 1, sound: false, quality: null, theme: 'gold', calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const KEY = 'ny2027';
-export function load(): Settings { try { const v = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), sound: false }; const num = (x: unknown, d: number, max: number) => (typeof x === 'number' && x >= 0 && x <= max ? x : d); return { theme: themeOf(v.theme).id, sound: false, snow: num(v.snow, DEFAULTS.snow, 1), fire: num(v.fire, DEFAULTS.fire, 2), quality: v.quality === 0 || v.quality === 1 || v.quality === 2 ? v.quality : null, calm: typeof v.calm === 'boolean' ? v.calm : DEFAULTS.calm }; } catch { return DEFAULTS; } }
+export function load(): Settings { try { const v = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), sound: false }; const num = (x: unknown, d: number, max: number) => (typeof x === 'number' && x >= 0 && x <= max ? x : d); return { theme: themeOf(v.theme).id, sound: false, snow: num(v.snow, DEFAULTS.snow, 1), fire: num(v.fire, DEFAULTS.fire, 2), quality: v.quality === 1 || v.quality === 2 ? v.quality : null, calm: typeof v.calm === 'boolean' ? v.calm : DEFAULTS.calm }; } catch { return DEFAULTS; } }
 export function save(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* приватний режим */ } }
 
 export function Panel({ s, set, onTheme, onClose }: { s: Settings; set: (p: Partial<Settings>) => void; onTheme: (t: ThemeId) => void; onClose: () => void }) {
@@ -19,7 +19,7 @@ export function Panel({ s, set, onTheme, onClose }: { s: Settings; set: (p: Part
       <label>{t.fire}<input type="range" min="0" max="2" step="0.1" value={s.fire} onChange={(e) => set({ fire: +e.target.value })} /></label>
       <label className="check">{t.sound}<input type="checkbox" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
       <label className="check">{t.calm}<input type="checkbox" checked={s.calm} onChange={(e) => set({ calm: e.target.checked })} /></label>
-      <fieldset><legend>{t.quality}</legend>{([null, 0, 1, 2] as const).map((q) => <button key={String(q)} type="button" aria-pressed={s.quality === q} onClick={() => set({ quality: q })}>{q === null ? t.auto : t.levels[q]}</button>)}</fieldset>
+      <fieldset><legend>{t.quality}</legend>{([null, 1, 2] as const).map((q) => <button key={String(q)} type="button" aria-pressed={s.quality === q} onClick={() => set({ quality: q })}>{q === null ? t.auto : t.levels[q]}</button>)}</fieldset>
       <button type="button" className="reset" onClick={() => { set(DEFAULTS); onTheme(DEFAULTS.theme); }}>{t.reset}</button>
     </div>
   );

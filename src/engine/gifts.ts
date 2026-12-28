@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
+import { bake } from './bake';
 
 const WRAPS: [string, string][] = [['#a50f27', '#ffc64f'], ['#0f5a48', '#f3e3c0'], ['#1c3f8f', '#dfe9ff'], ['#e8dcc6', '#a50f27']];
 /** Чотири подарунки: кришка злітає, зсередини б'є світло */
@@ -16,7 +17,7 @@ export function createGifts(env: THREE.Texture) {
     // бант: шість пелюсток зі стрічки
     for (let k = 0; k < 6; k++) { const c = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.5, 0.75, 0), new THREE.Vector3(1.25, 0.5, 0), new THREE.Vector3(0.04, 0.02, 0)), P = c.getPoints(22), pos: number[] = [], idx: number[] = []; P.forEach((q, n) => { const w = 0.06 + 0.13 * Math.sin((n / 22) * Math.PI); pos.push(q.x, q.y, -w, q.x, q.y, w); if (n < 22) idx.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2); }); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); add(lid, geo, rib, 0, 0.33, 0).rotation.y = (k / 6) * 6.283; }
     add(lid, new THREE.SphereGeometry(0.17, 18, 12), rib, 0, 0.42, 0);
-    lid.position.y = H; g.add(lid);
+    bake(g); bake(lid); lid.position.y = H; g.add(lid);
     const ray = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 0.95, 5.5, 32, 1, true).translate(0, 2.75, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: `varying float y;varying vec3 n;varying vec3 v;void main(){y=position.y/5.5;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);v=normalize(-m.xyz);gl_Position=projectionMatrix*m;}`, fragmentShader: `uniform float k;varying float y;varying vec3 n;varying vec3 v;void main(){gl_FragColor=vec4(vec3(1.,.66,.26)*pow(abs(dot(n,v)),1.6)*pow(max(0.,1.-y),1.8)*k*.8,1.);}` })); ray.position.y = H * 0.7; ray.visible = false; g.add(ray);
     const inner = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, W - 0.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0) })); inner.position.y = 0.3; g.add(inner);
     g.rotation.y = [0.32, -0.2, 0.18, -0.34][i]; g.userData.i = i; group.add(g);

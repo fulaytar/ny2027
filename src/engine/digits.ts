@@ -20,7 +20,7 @@ export function studioEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
   const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.012).texture; p.dispose(); return t;
 }
 
-export function createDigits(env: THREE.Texture, time: { value: number }, dustCount: number, px: { value: number }) {
+export function createDigits(env: THREE.Texture, time: { value: number }, dustCount: number, px: { value: number }, lite = false) {
   const group = new THREE.Group(), geos: THREE.BufferGeometry[] = [];
   let x = 0, zeroX = 0, sevenX = 0;
   for (const ch of '2027') {
@@ -33,8 +33,8 @@ export function createDigits(env: THREE.Texture, time: { value: number }, dustCo
     }
     // найбільший контур — тіло цифри, менший усередині — отвір нуля
     const subs = path.subPaths.map((s) => ({ s, a: Math.abs(THREE.ShapeUtils.area(s.getPoints(8))) })).sort((p, q) => q.a - p.a);
-    const shape = new THREE.Shape(subs[0].s.getPoints(26)); for (const h of subs.slice(1)) shape.holes.push(new THREE.Path(h.s.getPoints(26)));
-    const e = new THREE.ExtrudeGeometry(shape, { depth: 0.17, bevelEnabled: true, bevelThickness: 0.034, bevelSize: 0.019, bevelOffset: -0.012, bevelSegments: 6, curveSegments: 26 });
+    const shape = new THREE.Shape(subs[0].s.getPoints(lite ? 14 : 26)); for (const h of subs.slice(1)) shape.holes.push(new THREE.Path(h.s.getPoints(lite ? 14 : 26)));
+    const e = new THREE.ExtrudeGeometry(shape, { depth: 0.17, bevelEnabled: true, bevelThickness: 0.034, bevelSize: 0.019, bevelOffset: -0.012, bevelSegments: lite ? 4 : 6, curveSegments: 26 });
     e.translate(x, 0, -0.085); if (ch === '0') zeroX = x + g.w / 2; if (ch === '7') sevenX = x + g.w / 2; geos.push(e); x += g.w * 0.985;
   }
   const geo = mergeGeometries(geos)!; geo.computeBoundingBox();
@@ -44,13 +44,13 @@ export function createDigits(env: THREE.Texture, time: { value: number }, dustCo
 
   const u = { uForm: { value: 0 }, uSweep: { value: -1 }, uBurst: { value: 0 }, uTime: time,
     uFace: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uMR: { value: new THREE.Vector4(1, 1, 0.2, 0.2) }, uDA: { value: new THREE.Color() }, uDB: { value: new THREE.Color() } };
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#ffb638', metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.15, clearcoat: 0.6, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
+  const mat = new THREE.MeshPhysicalMaterial({ color: '#ffb638', metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.15, clearcoat: lite ? 0 : 0.6, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;vO=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL;varying vec3 vO;uniform float uForm,uSweep,uTime;uniform vec3 uDA,uFace,uRim,uNeon,uDB;uniform vec4 uMR;float gRim;${GLSL_NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float dn=vn3(vL*2.6)*.55+vn3(vL*7.)*.25+vL.y/${HEIGHT.toFixed(1)}*.2;float edge=uForm*1.12-dn;if(edge<0.)discard;gRim=1.-smoothstep(.93,.985,abs(vO.z));`)
+        float edge=1.;if(uForm<.999){float dn=vn3(vL*2.6)*.55+vn3(vL*7.)*.25+vL.y/${HEIGHT.toFixed(1)}*.2;edge=uForm*1.12-dn;if(edge<0.)discard;}gRim=1.-smoothstep(.93,.985,abs(vO.z));`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb=mix(uFace,uRim,gRim);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor=mix(uMR.x,uMR.y,gRim);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(uMR.z,uMR.w,gRim)+(vn3(vL*1.7)-.5)*.09+(vn3(vL*34.)-.5)*.03,.1,.6);`)
