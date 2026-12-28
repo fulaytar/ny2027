@@ -46,8 +46,8 @@ export class Fireworks {
   private put(p: THREE.Vector3, vx: number, vy: number, vz: number, g: number, born: number, life: number, size: number, drag: number, c: [number, number, number], trail: number, step: number) {
     for (let k = 0; k <= trail; k++) { const i = this.i; this.o.setXYZ(i, p.x, p.y, p.z); this.v.setXYZW(i, vx, vy, vz, g); this.d.setXYZW(i, born, life, size, drag); this.c.setXYZW(i, c[0], c[1], c[2], k * step); this.i = (i + 1) % this.max; }
   }
-  launch(target: THREE.Vector3, delay = 0, power = 1, kind: BurstKind = this.kinds[Math.floor(this.r() * this.kinds.length)], hue?: number) {
-    const HUES = this.hues, r = this.r, t0 = this.time.value + delay, T = 1.05 + r() * 0.35, c = HUES[(hue ?? Math.floor(r() * HUES.length)) % HUES.length], c2 = HUES[Math.floor(r() * HUES.length)];
+  launch(target: THREE.Vector3, delay = 0, power = 1, kind: BurstKind = this.kinds[Math.floor(this.r() * this.kinds.length)], hue?: number, rise = 1) {
+    const HUES = this.hues, r = this.r, t0 = this.time.value + delay, T = (1.05 + r() * 0.35) * rise, c = HUES[(hue ?? Math.floor(r() * HUES.length)) % HUES.length], c2 = HUES[Math.floor(r() * HUES.length)];
     const from = new THREE.Vector3(target.x + (r() - 0.5) * 6, 1, target.z + 1), P = new THREE.Vector3();
     for (let i = 0; i < 70; i++) { const k = i / 70, e = 1 - Math.pow(1 - k, 1.8); P.lerpVectors(from, target, e); P.x += Math.sin(k * 14) * 0.12; this.put(P, (r() - 0.5) * 0.7, -0.6 - r(), (r() - 0.5) * 0.7, 2, t0 + T * k, 0.35 + r() * 0.45, 0.1 + 0.06 * k, 1.4, [1, 0.66, 0.3], 0, 0); }
     const at = t0 + T, n = Math.round((kind === 'willow' ? 120 : kind === 'palm' ? 26 : 150) * this.density * (0.7 + power * 0.3)), S = 15 * power;
