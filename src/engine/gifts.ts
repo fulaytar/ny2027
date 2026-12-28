@@ -8,7 +8,7 @@ export function createGifts(env: THREE.Texture) {
   const group = new THREE.Group(); group.visible = false;
   const boxes = WRAPS.map(([a, b], i) => {
     const g = new THREE.Group(), lid = new THREE.Group(), W = 2.3, H = i % 2 ? 2.1 : 1.75;
-    const paper = new THREE.MeshPhysicalMaterial({ color: a, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.25, envMap: env, envMapIntensity: 0.55 }), rib = new THREE.MeshPhysicalMaterial({ color: b, roughness: 0.24, metalness: 0.65, envMap: env, side: THREE.DoubleSide });
+    const paper = new THREE.MeshStandardMaterial({ color: a, roughness: 0.34, envMap: env, envMapIntensity: 0.55 }), rib = new THREE.MeshStandardMaterial({ color: b, roughness: 0.24, metalness: 0.65, envMap: env, side: THREE.DoubleSide });
     const add = (p: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
     // стінки окремо — всередині справді порожньо
     for (const s of [-1, 1]) { add(g, new THREE.BoxGeometry(W, H, 0.08), paper, 0, H / 2, s * (W / 2 - 0.04)); add(g, new THREE.BoxGeometry(0.08, H, W), paper, s * (W / 2 - 0.04), H / 2, 0); add(g, new THREE.BoxGeometry(0.34, H, 0.03), rib, 0, H / 2, s * (W / 2 + 0.01)); add(g, new THREE.BoxGeometry(0.03, H, 0.34), rib, s * (W / 2 + 0.01), H / 2, 0); }

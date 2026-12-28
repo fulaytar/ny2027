@@ -5,7 +5,7 @@ import { rng } from './util';
 /** Снігова куля: усередині хатинка й ялинки, сніжинки мають вагу й справді кружляють від струсу */
 export function createGlobe(env: THREE.Texture, count: number, px: { value: number }) {
   const group = new THREE.Group(), ball = new THREE.Group(), R = 2.7, r = rng(8); group.add(ball); ball.position.y = 3.55;
-  const wood = new THREE.MeshPhysicalMaterial({ color: '#4a1d12', roughness: 0.35, clearcoat: 0.9, envMap: env, envMapIntensity: 0.5 }), gold = new THREE.MeshStandardMaterial({ color: '#ffbf4a', metalness: 1, roughness: 0.22, envMap: env });
+  const wood = new THREE.MeshStandardMaterial({ color: '#4a1d12', roughness: 0.35, envMap: env, envMapIntensity: 0.5 }), gold = new THREE.MeshStandardMaterial({ color: '#ffbf4a', metalness: 1, roughness: 0.22, envMap: env });
   const prof = [[0, 0], [2.35, 0], [2.4, 0.12], [2.25, 0.3], [2.1, 0.42], [1.98, 0.75], [1.9, 1.05], [1.98, 1.2], [1.86, 1.34], [0, 1.34]].map(([x, y]) => new THREE.Vector2(x, y));
   const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), wood); group.add(base);
   for (const [y, q, w] of [[0.36, 2.17, 0.045], [1.24, 1.96, 0.055]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(q, w, 10, 80), gold); t.rotation.x = Math.PI / 2; t.position.y = y; group.add(t); }

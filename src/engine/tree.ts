@@ -60,9 +60,9 @@ export function createTree(env: THREE.Texture, time: { value: number }, q: numbe
   bulbs.frustumCulled = false; group.add(bulbs);
 
   // скляні кулі
-  const balls: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>[] = [], cols = [0, 1, 2, 3, 4], sph = new THREE.SphereGeometry(1, lite ? 14 : 20, lite ? 10 : 14);
+  const balls: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [], cols = [0, 1, 2, 3, 4], sph = new THREE.SphereGeometry(1, lite ? 14 : 20, lite ? 10 : 14);
   cols.forEach((k) => {
-    const im = new THREE.InstancedMesh(sph, new THREE.MeshPhysicalMaterial({ metalness: 0.9, roughness: 0.14, envMap: env, envMapIntensity: 1.2, clearcoat: lite ? 0 : 1 }), 17);
+    const im = new THREE.InstancedMesh(sph, new THREE.MeshStandardMaterial({ metalness: 0.9, roughness: 0.14, envMap: env, envMapIntensity: 1.2 }), 17);
     for (let i = 0; i < 17; i++) { const t = clamp(((i * 5 + k) / 85) * 0.93), a = (i * 5 + k) * 2.399, R2 = rad(t) * 0.99, s = 0.13 + r() * 0.09 * (1.2 - t); im.setMatrixAt(i, m.makeScale(s, s, s).setPosition(Math.cos(a) * R2, 0.75 + t * (H - 1.7) - R2 * 0.17, Math.sin(a) * R2)); }
     im.frustumCulled = false; group.add(im); balls.push(im);
   });
@@ -76,8 +76,8 @@ export function createTree(env: THREE.Texture, time: { value: number }, q: numbe
   const wraps = [['#8c1024', '#ffc64f'], ['#e9eefb', '#b3132b'], ['#123a63', '#e8f1ff'], ['#d99a24', '#5c0d1b'], ['#145244', '#ffd98a'], ['#5b2a86', '#ffe0a0']];
   wraps.forEach(([a, b], i) => {
     const g = new THREE.Group(), w = 0.75 + r() * 0.5, h = 0.55 + r() * 0.55, d = 0.75 + r() * 0.4;
-    const rib = new THREE.MeshPhysicalMaterial({ color: b, roughness: 0.3, metalness: 0.5, envMap: env });
-    const bx = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshPhysicalMaterial({ color: a, roughness: 0.42, clearcoat: 0.5, envMap: env, envMapIntensity: 0.6 })); bx.position.y = h / 2;
+    const rib = new THREE.MeshStandardMaterial({ color: b, roughness: 0.3, metalness: 0.5, envMap: env });
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: a, roughness: 0.42, envMap: env, envMapIntensity: 0.6 })); bx.position.y = h / 2;
     const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, h * 1.02, 0.13), rib), r2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, h * 1.02, d * 1.02), rib); r1.position.y = r2.position.y = h / 2; g.add(bx, r1, r2);
     for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.042, 8, 20), rib); o.position.set(s * 0.14, h + 0.1, 0); o.rotation.set(0.5, 0, s * 0.7); o.scale.y = 0.7; g.add(o); }
     const an = -0.35 + i * 0.62, dist = 3 + (i % 2) * 1.1; g.position.set(Math.sin(an - 1.2) * dist, 0, Math.cos(an - 1.2) * dist); g.rotation.y = r() * 2; bake(g); group.add(g);

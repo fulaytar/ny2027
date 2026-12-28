@@ -44,18 +44,18 @@ export function createDigits(env: THREE.Texture, time: { value: number }, dustCo
 
   const u = { uForm: { value: 0 }, uSweep: { value: -1 }, uBurst: { value: 0 }, uTime: time,
     uFace: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uMR: { value: new THREE.Vector4(1, 1, 0.2, 0.2) }, uDA: { value: new THREE.Color() }, uDB: { value: new THREE.Color() } };
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#ffb638', metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.15, clearcoat: lite ? 0 : 0.6, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffb638', metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.15, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;vO=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL;varying vec3 vO;uniform float uForm,uSweep,uTime;uniform vec3 uDA,uFace,uRim,uNeon,uDB;uniform vec4 uMR;float gRim;${GLSL_NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float edge=1.;if(uForm<.999){float dn=vn3(vL*2.6)*.55+vn3(vL*7.)*.25+vL.y/${HEIGHT.toFixed(1)}*.2;edge=uForm*1.12-dn;if(edge<0.)discard;}gRim=1.-smoothstep(.93,.985,abs(vO.z));`)
+        float edge=1.;if(uForm<.999){float dn=vn3(vL*3.4)*.8+vL.y/${HEIGHT.toFixed(1)}*.2;edge=uForm*1.12-dn;if(edge<0.)discard;}gRim=1.-smoothstep(.93,.985,abs(vO.z));`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb=mix(uFace,uRim,gRim);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor=mix(uMR.x,uMR.y,gRim);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(uMR.z,uMR.w,gRim)+(vn3(vL*1.7)-.5)*.09+(vn3(vL*34.)-.5)*.03,.1,.6);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(uMR.z,uMR.w,gRim)+sin(vL.x*2.3+sin(vL.y*3.1))*.03+(h21(floor(vL.xy*46.))-.5)*.03,.1,.6);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {vec3 q=vL*vec3(.85,.62,.8);float n0=vn3(q);vec3 dq=vec3(vn3(q+vec3(.12,0,0))-n0,vn3(q+vec3(0,.12,0))-n0,0.);normal=normalize(normal-dq*1.15);}`)
+        {vec3 q=vL*vec3(2.1,1.6,2.);vec2 dq=vec2(cos(q.x+1.3*sin(q.y*.9+.4))+.5*cos(q.x*2.3-q.y*1.7+1.),cos(q.y*1.2+1.1*sin(q.x*.8))+.5*cos(q.y*2.6+q.x*1.4))*.055;normal=normalize(normal-vec3(dq,0.)*1.15);}`)
       .replace('#include <opaque_fragment>', `
         outgoingLight=min(outgoingLight,2.5*mix(vec3(1.),diffuseColor.rgb,.62));
         outgoingLight+=uNeon*gRim*smoothstep(.05,.3,abs(vO.z))*(.86+.14*sin(uTime*2.+vL.x));

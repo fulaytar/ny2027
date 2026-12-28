@@ -30,7 +30,7 @@ export function createCity(time: T) {
 /** Крижані кристали, що проростають на березі */
 export function createCrystals(env: THREE.Texture) {
   const r = rng(77), g = new THREE.CylinderGeometry(0.0, 0.5, 0.35, 6, 1).translate(0, 1.175, 0), b = new THREE.CylinderGeometry(0.5, 0.36, 1, 6, 1).translate(0, 0.5, 0);
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#8fd3f5', metalness: 0.25, roughness: 0.08, envMap: env, envMapIntensity: 1.7, clearcoat: 1, flatShading: true, emissive: '#0d5c8c', emissiveIntensity: 0.55 });
+  const mat = new THREE.MeshStandardMaterial({ color: '#8fd3f5', metalness: 0.25, roughness: 0.08, envMap: env, envMapIntensity: 1.7, flatShading: true, emissive: '#0d5c8c', emissiveIntensity: 0.55 });
   const list: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; k: number }[] = [];
   for (let c = 0; c < 26; c++) {
     const a = -0.35 + (c / 25) * 3.85, R = 0.97 + r() * 0.12, x = Math.cos(a) * 27 * R, z = 2 - Math.sin(a) * 19 * R; if (Math.hypot(x - 8.7, z + 7.2) < 6 || Math.abs(x) < 4) continue;

@@ -52,7 +52,7 @@ export class World {
     const env = studioEnv(r); this.scene.fog = new THREE.FogExp2('#0d1533', 0.005);
     this.sky = createSky(this.time); this.ground = snowMaterial(this.flash, this.time, this.grid);
     this.land = createLand(this.ground, detail); this.forest = createForest(tablet ? 240 : mob ? 170 : 330, this.flash, this.time);
-    this.digits = createDigits(env, this.time, mob ? 6000 : 13000, this.px, mob); this.lake = createLake(tablet ? 768 : mob ? 512 : 1024, this.time, this.flash, this.grid, this.ice, mob ? r : null);
+    this.digits = createDigits(env, this.time, mob ? 6000 : 13000, this.px, mob); this.lake = createLake(tablet ? 768 : mob ? 512 : 1024, this.time, this.flash, this.grid, this.ice, r);
     this.tree = createTree(env, this.time, tablet ? 0.6 : mob ? 0.42 : 1, this.px, mob); if (mob) for (const o of [this.land.children[0], ...this.forest.children]) o.traverse((x) => x.layers.set(1)); /* ліс у віддзеркаленні непомітний, а коштує вдвічі */; this.snow = createSnow(mob ? 3200 : 9500, this.time, this.px);
     this.fw = new Fireworks(mob ? 14000 : 40000, this.time, this.px); this.fw.density = mob ? 0.6 : 1;
     this.city = createCity(this.time); this.crystals = createCrystals(env); this.beams = createBeams(this.time);
@@ -184,8 +184,10 @@ export class World {
   /** Міряємо справжню швидкість пристрою ще до заставки й одразу беремо відповідну чіткість — без стрибків посеред показу */
   private gauge() {
     if (!this.auto || this.known) return; const g = this.renderer.getContext(), px = new Uint8Array(4), done = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px), fade = this.grade.uniforms.uFade.value as number; this.jump('hero', true); this.grade.uniforms.uFade.value = 1;
-    this.step(0.016); this.step(0.016); done(); let best = 1e9; for (let i = 0; i < 3; i++) { const t = performance.now(); this.step(0.016); done(); best = Math.min(best, performance.now() - t); } this.grade.uniforms.uFade.value = fade;
-    if (best > 15) this.eco = true; const k = best < 15 ? 1 : Math.max(0.68, Math.sqrt(15 / best)); if (this.quality > 1 && best > 24) this.apply(1, Math.min(1, k * 1.2)); else if (k < 0.97 || this.eco) this.apply(this.quality, k);
+const from = performance.now(), spent = () => performance.now() - from; for (let i = 0; i < 6 && spent() < 300; i++) { this.step(0.016); done(); } // перші кадри довантажують текстури — їх не рахуємо
+    let best = 1e9; for (let i = 0; i < 3 && (!i || spent() < 600); i++) { const n = spent() > 300 ? 1 : 3, t = performance.now(); for (let k = 0; k < n; k++) this.step(0.016); done(); best = Math.min(best, (performance.now() - t) / n); } this.grade.uniforms.uFade.value = fade;
+    // 21 мс із примусовим очікуванням — це стабільні 60 кадрів у звичайному режимі
+    if (best <= 21) return; this.eco = true; const k = Math.sqrt(21 / best); if (this.quality > 1 && best > 34) this.apply(1, Math.min(1, Math.max(0.68, k * 1.25))); else this.apply(this.quality, Math.max(0.68, k));
   }
   /** Заставка: зорі → сяйво → озеро; пил збирається в 2027 */
   start() {
@@ -315,8 +317,8 @@ export class World {
     if (this.stopped) return; this.raf = requestAnimationFrame(this.frame); if (document.hidden) { this.last = now; return; } if (now - this.last < 9.5) return; // на екранах 120–144 Гц вистачає половини кадрів
     const raw = (now - this.last) / 1000; this.last = now; this.step(Math.min(raw, 0.05));
     // пристрій не встигає — потроху спрощуємо; у ручному режимі не чіпаємо
-    if (this.auto && now - this.t0 > 1500) {
-      if (raw > 0.027) this.slow += Math.min(5, raw / 0.027); else this.slow = Math.max(0, this.slow - 0.5);
+    if (this.auto && now - this.t0 > 3000) {
+      if (raw > 0.2) { /* одинична пауза браузера — не ознака слабкого пристрою */ } else if (raw > 0.027) this.slow += Math.min(5, raw / 0.027); else this.slow = Math.max(0, this.slow - 0.5);
       if (this.slow > 45) { this.slow = 0; if (!this.eco) { this.eco = true; this.apply(this.quality, this.scale); } else if (this.scale > 0.8) this.apply(this.quality, this.scale - 0.12); else if (this.quality > 1) this.apply(1, 1); else if (this.scale > 0.62) this.apply(1, this.scale - 0.09); this.remember(); }
     }
   };
