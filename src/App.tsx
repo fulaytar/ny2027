@@ -18,7 +18,7 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLElement>(null), world = useRef<World | null>(null);
   const [phase, setPhase] = useState<Phase>('intro'), [open, setOpen] = useState<'panel' | 'menu' | null>(null), [s, setS] = useState<Settings>(load), [gl, setGl] = useState(true), [ready, setReady] = useState(false), [fail, setFail] = useState(false), [said, setSaid] = useState<number | null>(null), [notice, setNotice] = useState(() => isBroken(location.hash)), [hinted, setHinted] = useState(false);
   const [letter, setLetter] = useState<Letter | null>(() => decode(location.hash)), [guest, setGuest] = useState(letter !== null), [theme, setTheme] = useState<ThemeId>(letter?.theme ?? s.theme);
-  const [wish, setWish] = useState<string | null>(null), [gift, setGift] = useState<number | null>(null), [seen, setSeen] = useState<number[]>([]), [garland, setGarland] = useState(0), [lit, setLit] = useState(true), [shown, setShown] = useState(false);
+  const [wish, setWish] = useState<string | null>(null), [gift, setGift] = useState<number | null>(null), [seen, setSeen] = useState<number[]>([]), [garland, setGarland] = useState(0), [lit, setLit] = useState(true), [shown, setShown] = useState(false), [music, setMusic] = useState(false);
   const first = useRef({ s, theme }), at = useRef<Tab>('hero'), before = useRef<Tab>('hero');
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function App() {
 
   const set = useCallback((p: Partial<Settings>) => setS((c) => {
     const n = { ...c, ...p }, w = world.current; save(n); if (!w) return n;
-    if (p.snow !== undefined) w.setSnow(n.snow); if (p.fire !== undefined) w.setFire(n.fire); if (p.calm !== undefined) w.setCalm(n.calm); if ('quality' in p) w.setQuality(n.quality); if (p.sound !== undefined) void w.sound.enable(n.sound);
+    if (p.snow !== undefined) w.setSnow(n.snow); if (p.fire !== undefined) w.setFire(n.fire); if (p.calm !== undefined) w.setCalm(n.calm); if ('quality' in p) w.setQuality(n.quality); if (p.sound !== undefined) { void w.sound.enable(n.sound); setMusic(n.sound); }
     return n;
   }), []);
   const mood = useCallback((t: ThemeId) => { setTheme(t); set({ theme: t }); world.current?.setTheme(t); }, [set]);
@@ -60,6 +60,14 @@ export function App() {
     addEventListener('keydown', key); addEventListener('wheel', wheel, { passive: true }); return () => { removeEventListener('keydown', key); removeEventListener('wheel', wheel); };
   }, [step, go]);
 
+  // браузер дозволяє звук лише після дотику — тож музика починається з першого ж
+  const wants = useRef(s.sound); wants.current = s.sound;
+  useEffect(() => {
+    const kinds = ['pointerup', 'click', 'keydown'] as const, stop = () => kinds.forEach((k) => removeEventListener(k, wake));
+    const wake = (e: Event) => { const w = world.current; if (!w || (e.target as HTMLElement).closest?.('[data-sound]')) return; if (!wants.current) { stop(); return; } if (w.sound.live) { setMusic(true); stop(); return; } void w.sound.enable(true).then(() => { if (w.sound.live) { setMusic(true); stop(); } }); };
+    kinds.forEach((k) => addEventListener(k, wake)); return stop;
+  }, []);
+
   // відкрили інше привітання в тій самій вкладці
   useEffect(() => { const f = () => { if (/^#v1-/.test(location.hash)) location.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
 
@@ -71,12 +79,12 @@ export function App() {
       <header>
         <button type="button" className="brand" onClick={() => go('hero')}>{TEXT.brand}</button>
         {gl && <nav>
-          <button type="button" aria-pressed={s.sound} aria-label={TEXT.panel.sound} onClick={() => set({ sound: !s.sound })}><Icon d={I.sound + (s.sound ? I.waves : I.mute)} /></button>
+          <button type="button" data-sound aria-pressed={music} aria-label={TEXT.panel.sound} onClick={() => set({ sound: !music })}><Icon d={I.sound + (music ? I.waves : I.mute)} /></button>
           <button type="button" data-pop aria-expanded={open === 'panel'} aria-label={TEXT.panel.title} onClick={() => setOpen(open === 'panel' ? null : 'panel')}><Icon d={I.tune} /></button>
           <button type="button" className="burger" data-pop aria-expanded={open === 'menu'} aria-label={TEXT.menu} onClick={() => setOpen(open === 'menu' ? null : 'menu')}><Icon d={open === 'menu' ? I.close : I.menu} /></button>
         </nav>}
       </header>
-      {open === 'panel' && <Panel s={{ ...s, theme }} set={set} onTheme={mood} onClose={close} />}
+      {open === 'panel' && <Panel s={{ ...s, theme, sound: music }} set={set} onTheme={mood} onClose={close} />}
       {open === 'menu' && <Menu now={phase} onGo={go} onClose={close} />}
       {!ready && <div className="wait" role="status" aria-label={TEXT.wait}><b>2027</b></div>}
       {gl && ready && phase !== 'intro' && phase !== 'show' && <Rail now={phase} onGo={go} />}
