@@ -124,7 +124,7 @@ export function App() {
 
       <Scenery id="greet" phase={phase} kind="mid"><Greet theme={theme} onTheme={mood} world={() => world.current} onClose={() => go(before.current)} onNext={() => go('finale')} onLook={(l) => { setLetter(l); go('letter'); }} /></Scenery>
 
-      <Scenery id="letter" phase={phase} kind="mid">{letter && phase === 'letter' && <Reading letter={letter} own={!guest} onWorld={() => go('hero')} onAnswer={() => go('greet')} />}</Scenery>
+      <Scenery id="letter" phase={phase} kind="mid">{letter && phase === 'letter' && <Reading letter={letter} own={!guest} onWorld={() => go('count')} onAnswer={() => go('greet')} />}</Scenery>
 
       <Scenery id="finale" phase={phase} kind="low">
         <h2>{shown ? TEXT.show.doneTitle : TEXT.show.title}</h2><p>{shown ? TEXT.show.done : TEXT.show.lead}</p>

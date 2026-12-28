@@ -21,8 +21,9 @@ export function Greet({ theme, onTheme, onLook, onClose, onNext, world }: { onCl
   const card = async () => { const w = world(); if (!w || busy) return; setBusy(true); await new Promise((r) => setTimeout(r, 60)); try { const b = await makeCard(w, letter); setImg({ url: URL.createObjectURL(b), file: new File([b], 'novyi-rik-2027.jpg', { type: 'image/jpeg' }) }); } finally { setBusy(false); } };
   return (
     <form className="maker" onSubmit={(e) => { e.preventDefault(); onLook(letter); }}>
-      <button type="button" className="x" aria-label={T.close} onClick={onClose}><Icon d={I.close} /></button>
-      <h2>{many ? T.titleMany : T.title}</h2>
+      <div className="bar"><h2>{many ? T.titleMany : T.title}</h2><button type="button" className="x" aria-label={T.close} onClick={onClose}><Icon d={I.close} /></button></div>
+      <div className="body">
+      <div className="side-a">
       <p>{many ? T.leadMany : T.lead}</p>
       <div className="whom" role="group" aria-label={T.who}><button type="button" aria-pressed={!many} onClick={() => whom(false)}>{T.one}</button><button type="button" aria-pressed={many} onClick={() => whom(true)}>{T.many}</button></div>
       <div className="two">
@@ -31,11 +32,9 @@ export function Greet({ theme, onTheme, onLook, onClose, onNext, world }: { onCl
       </div>
       <div className="chips" role="group" aria-label={T.tone}>{TONES.map((t, i) => (i >= MANY) === many && <button key={i} type="button" aria-pressed={tone === i} onClick={() => pick(i, 0)}>{t.name}</button>)}</div>
       <label className="text"><span>{T.text}<button type="button" onClick={() => pick(tone, (n + 1) % TONES[tone].texts.length)}>{T.other}</button></span><textarea id="text" rows={4} value={text} maxLength={LIMITS.text} onChange={(e) => setText(e.target.value)} /></label>
-      <ThemePick value={theme} onPick={onTheme} />
-      <div className="row">
-        <a className="main" aria-label={`${T.send} ${T.via}`} href={shareTo.telegram(url, invite)} target="_blank" rel="noopener noreferrer"><Icon d={I.telegram} fill /><span>{T.send}<span className="wide"> {T.via}</span></span></a>
-        <button type="submit" className="second">{T.look}</button>
       </div>
+      <div className="side-b">
+      <ThemePick value={theme} onPick={onTheme} />
       <div className="row more">
         <button type="button" onClick={copy}>{note === T.copied ? note : T.copy}</button>
         <button type="button" onClick={card} disabled={busy}>{busy ? T.making : T.card}</button>
@@ -43,8 +42,14 @@ export function Greet({ theme, onTheme, onLook, onClose, onNext, world }: { onCl
         <a href={shareTo.whatsapp(url, invite)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon d={I.whatsapp} fill /></a>
         <a href={shareTo.facebook(url)} target="_blank" rel="noopener noreferrer" aria-label="Facebook"><Icon d={I.facebook} fill /></a></span>
       </div>
-      <button type="button" className="second onward" onClick={onNext}>{TEXT.next}: {TEXT.scenes.finale.toLowerCase()}</button>
       {note === 'link' && <label className="text">{T.copyFail}<input readOnly value={url} onFocus={(e) => e.target.select()} /></label>}
+      <button type="button" className="second onward" onClick={onNext}>{TEXT.next}: {TEXT.scenes.finale.toLowerCase()}</button>
+      </div>
+      </div>
+      <div className="row send">
+        <a className="main" aria-label={`${T.send} ${T.via}`} href={shareTo.telegram(url, invite)} target="_blank" rel="noopener noreferrer"><Icon d={I.telegram} fill /><span>{T.send}<span className="wide"> {T.via}</span></span></a>
+        <button type="submit" className="second">{T.look}</button>
+      </div>
       <span className="sr" role="status">{note === T.copied ? note : ''}</span>
       {img && <Card img={img} onClose={() => setImg(null)} />}
     </form>

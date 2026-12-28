@@ -218,7 +218,7 @@ const from = performance.now(), spent = () => performance.now() - from; for (let
       tl.to(this.pose.p, { ...m.p, duration: 0.75, ease: 'none' }, 2.35).to(this.pose.l, { ...m.l, duration: 0.75, ease: 'none' }, 2.35).to(this.pose.p, { ...h.p, duration: 2.6, ease: 'power2.out' }, 3.1).to(this.pose.l, { ...h.l, duration: 2.6, ease: 'power2.out' }, 3.1);
       this.form(tl, false, 1.75); this.herd(tl, null, 0); this.stage(tl, s, 0); tl.add(() => this.volley(8), 2.7).add(() => this.set(s), 4.4); return;
     }
-    const cross = P.z < 0 !== h.p.z < 0, mid = cross ? [V((P.x + h.p.x) / 2 - 3, 18, Math.max(3, (P.z + h.p.z) / 2))] : [], dur = cross ? 3.4 : 2.6;
+    const cross = P.z < 0 !== h.p.z < 0, mid = cross ? [V((P.x + h.p.x) / 2 - 3, 18, Math.max(3, (P.z + h.p.z) / 2))] : [], dur = cross ? 3.4 : P.distanceTo(h.p) < 2 ? 0.9 : 2.6; // відлік і привітання — в одному небі, летіти нікуди
     this.fly(tl, [...mid, h.p], h.l, dur, 0); this.herd(tl, this.seatFor(s), s === 'goat' ? dur - 1.1 : digits && this.digits.u.uForm.value < 0.9 ? 2.9 : 0.4); this.form(tl, digits, digits ? 0.5 : 0); this.stage(tl, s, digits ? 0 : dur - 1.9); tl.add(() => this.set(s), dur - 0.5);
   }
   private sweep() { gsap.fromTo(this.digits.u.uSweep, { value: -8 }, { value: 10, duration: 2.4, ease: 'power1.inOut' }); }
