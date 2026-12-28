@@ -1,0 +1,7 @@
+:root {
+  --night: #070914; --snow: #f5f8ff; --soft: #dfe6fb;
+  /* ці п'ять міняє тема */
+  --accent: #f5c451; --top: #ffe09a; --low: #d9992b; --ink: #241503; --number: #ffe3a3;
+  --display: 'Playfair Display Variable', Georgia, serif; --ui: 'Manrope Variable', system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1); --edge: max(20px, 4.2vw); --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); color-scheme: dark;
+}
