@@ -1,5 +1,5 @@
 // Сторінка — спершу з мережі, щоб оновлення приходили одразу; файли з хешем у назві — з пам'яті
-const BOX = 'ny2027-11';
+const BOX = 'ny2027-12';
 const HOME = new URL('./', location.href).href;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== BOX).map((x) => caches.delete(x)))).then(() => self.clients.claim())));

@@ -42,7 +42,7 @@ export class World {
   private raf = 0; private last = 0; private tl: gsap.core.Timeline | null = null; private party: gsap.core.Timeline | null = null; private moodTw: gsap.core.Tween | null = null; private nextAuto = 3;
   private slow = 0; private odd = false; private eco = false; private known = false; private mobile = false; private scale = 1; private auto = true; private calm = false; private fireLevel = 1; private snowLevel = 0.7; quality: Quality = 2;
   private w = 1; private h = 1; private ro: ResizeObserver; private stopped = false; private t0 = 0; private target: Scene = 'hero';
-  private lift: Partial<Record<Scene, number>> = {}; private back: Partial<Record<Scene, number>> = {}; private liftNow = 0; private orbit = { a: 0, v: 0, tilt: 0.12, zoom: 1, z: 1 }; private garland: number[] | null = null; private lit = 1;
+  private lift: Partial<Record<Scene, number>> = {}; private back: Partial<Record<Scene, number>> = {}; private liftNow = 0; private orbit = { a: 0, v: 0, tilt: 0.12, zoom: 1, z: 1, y: 0 }; private garland: number[] | null = null; private lit = 1;
   theme: Theme = THEMES[0]; private mood: Flat = flat(THEMES[0].mood);
 
   constructor(private canvas: HTMLCanvasElement, opts: { calm: boolean; mobile: boolean; theme: ThemeId }) {
@@ -131,7 +131,7 @@ export class World {
     if (s === 'count' || s === 'letter') return t ? { p: V(-6.4, 7, -14), l: V(-4, 27, -66) } : { p: V(0, 7, -9), l: V(0, 23, -60) };
     if (s === 'greet') return t ? { p: V(-6.4, 8, -14), l: V(-22, 40, -70) } : { p: V(-2, 8, -10), l: V(-14, 27, -60) };
     if (s === 'tree') {
-      const g = this.tree.group.position, o = this.orbit, room = Math.max(120, (this.textTop?.('tree') ?? this.h * 0.65) - 78), d = (t ? Math.max(this.far(9.4, 0.92), (14.2 * this.h) / (room * 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)))) : low ? 30 : 25.5) / o.z, a = t ? 0 : 0.46, y = 5.6 + (this.tree.H - 6.6) * (o.z - 1) * 0.25, p = V(g.x + Math.sin(a) * d, Math.max(1, y + Math.sin(o.tilt) * d * 0.5), g.z + Math.cos(a) * d), side = t ? 0 : (5.4 / o.z) * Math.min(1.25, this.w / this.h / 1.6);
+      const g = this.tree.group.position, o = this.orbit, room = Math.max(120, (this.textTop?.('tree') ?? this.h * 0.65) - 78), d = (t ? Math.max(this.far(9.4, 0.92), (14.2 * this.h) / (room * 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)))) : low ? 30 : 25.5) / o.z, a = t ? 0 : 0.46, y = 5.6 + o.y * clamp((o.z - 1) / 0.4), p = V(g.x + Math.sin(a) * d, Math.max(1, y + Math.sin(o.tilt) * d * 0.5), g.z + Math.cos(a) * d), side = t ? 0 : (5.4 / o.z) * Math.min(1.25, this.w / this.h / 1.6);
       return { p, l: V(g.x - Math.cos(a) * side, y + (t ? 0.8 : 0.6), g.z + Math.sin(a) * side) };
     }
     if (s === 'goat') { const d = t ? Math.max(15.5, this.far(5.2, 0.8), this.clear(s, 6)) : low ? 14.5 : 13.5; return { p: V(t ? 0 : -0.5, 3.3, d), l: V(t ? 0 : -2.7 * Math.min(1.2, this.w / this.h / 1.6), t ? 2.9 : 2.75, 0) }; }
@@ -142,6 +142,8 @@ export class World {
     return s === 'themes' ? { p: V(-7, 6.4, d), l: V(1.4, 4.2, -2) } : s === 'finale' ? { p: V(2.4, 2.7, d * 1.04), l: V(2, 3.2, 0) } : { p: V(-0.4, 2.7, d), l: V(0.9, 2.95, 0) };
   }
   private fit() {
+    // місце для сцени рахуємо за звичайним виглядом, а не за тим, як зараз наблизили чи нахилили ялинку
+    const near = { ...this.orbit }; Object.assign(this.orbit, { tilt: 0.12, z: 1, y: 0 });
     this.cam.clearViewOffset(); 
     for (const s of [...SCENES, 'letter'] as Scene[]) {
       if (SKY.includes(s) || (!this.tall && (s === 'tree' || s === 'globe' || s === 'goat'))) { this.lift[s] = 0; continue; }
@@ -154,6 +156,7 @@ export class World {
       if (!roomy || (0.5 - V(g.x, g.y + (this.tree.H + 1.15) * this.tree.group.scale.y, g.z).project(this.cam).y / 2) * this.h - this.lift[s]! > 10) break; this.back[s]! *= 1.05;
       }
     }
+    Object.assign(this.orbit, near);
   }
   private set(p: Phase) {
     this.phase = p; this.onPhase?.(p);
@@ -201,14 +204,14 @@ const from = performance.now(), spent = () => performance.now() - from; for (let
   settle() { this.jump('hero'); this.tree.on.value = 1; gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.5 }); this.sweep(); if (!this.calm) this.volley(3); }
   /** Одразу в сцену, без польоту */
   jump(s: Scene, quiet = false) {
-    this.tl?.kill(); this.party?.kill(); this.target = s; this.orbit.zoom = this.orbit.z = 1; const h = this.at(s), u = this.digits.u, on = WITH_DIGITS.includes(s); this.pose.p.copy(h.p); this.pose.l.copy(h.l);
+    this.tl?.kill(); this.party?.kill(); this.target = s; this.orbit.zoom = this.orbit.z = 1; this.orbit.y = 0; this.orbit.tilt = 0.12; const h = this.at(s), u = this.digits.u, on = WITH_DIGITS.includes(s); this.pose.p.copy(h.p); this.pose.l.copy(h.l);
     u.uForm.value = on ? 1 : 0; u.uBurst.value = on ? 0 : 1; this.digits.gather.value = 1; this.stage(null, s, 0); this.gifts.reset(); this.goat.still(); this.spin.a = 0; const seat = this.seatFor(s); if (seat) this.sit(seat); else this.seat = null; this.goat.k.v = seat ? 1 : 0; this.liftNow = this.lift[s] ?? 0; if (!quiet) this.set(s);
   }
   go(s: Scene) {
     if (s === this.target && this.phase !== 'intro' && this.phase !== 'show') return; if (this.phase === 'intro') { this.tree.on.value = 1; this.grade.uniforms.uFade.value = 0; }
     const from = this.phase === 'flight' || this.phase === 'intro' || this.phase === 'show' ? null : this.target; this.sound.chime(); if (this.phase === 'show') this.stopShow();
     if (this.calm) { const f = this.grade.uniforms.uFade; gsap.to(f, { value: 1, duration: 0.3, onComplete: () => { this.jump(s); gsap.to(f, { value: 0, duration: 0.5 }); } }); this.target = s; return; }
-    this.tl?.kill(); this.target = s; this.set('flight'); if (s === 'tree') { this.orbit.zoom = this.orbit.z = 1; } if (s === 'gifts') this.gifts.reset();
+    this.tl?.kill(); this.target = s; this.set('flight'); if (s === 'tree') { this.orbit.zoom = this.orbit.z = 1; this.orbit.y = 0; this.orbit.tilt = 0.12; } if (s === 'gifts') this.gifts.reset();
     const h = this.at(s), tl = (this.tl = gsap.timeline()), P = this.pose.p, digits = WITH_DIGITS.includes(s);
     if (from === 'hero' && (s === 'count' || s === 'letter')) {
       // крізь нуль
@@ -272,9 +275,9 @@ const from = performance.now(), spent = () => performance.now() - from; for (let
   private swing(k: number, i: number) { const im = this.tree.balls[k], m = new THREE.Matrix4(), b = new THREE.Matrix4(); im.getMatrixAt(i, b); const o = { v: 1 }; gsap.to(o, { v: 0, duration: 1.5, ease: 'power1.out', onUpdate: () => { const s = 1 + 0.35 * o.v * Math.abs(Math.cos(o.v * 16)); m.copy(b).scale(V(s, s, s)); im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } }); }
   openGift(i: number) { this.gifts.open(i); const g = this.gifts.boxes[i]; if (g) { this.fw.sparkle(g.g.getWorldPosition(V(0, 0, 0)).setY(2.4), 130); this.sound.chime(); } }
   shake() { this.globe.shake(1); this.sound.chime(); }
-  drag(dx: number, dy: number) { if (this.phase === 'tree') { this.orbit.v = dx * 0.0075 * 60; this.orbit.a += dx * 0.0075; this.orbit.tilt = clamp(this.orbit.tilt + dy * 0.002, -0.25, 0.7); } else if (this.phase === 'goat') { this.spin.v = dx * 0.5; this.spin.a += dx * 0.009; } else if (this.phase === 'globe') this.globe.drag(dx * 0.02, -dy * 0.02); }
+  drag(dx: number, dy: number) { if (this.phase === 'tree') { const o = this.orbit; o.v = dx * 0.0075 * 60; o.a += dx * 0.0075; if (o.z > 1.12) o.y = clamp(o.y + (dy * 0.045) / o.z, -4.2, 5.6); else o.tilt = clamp(o.tilt + dy * 0.002, -0.25, 0.7); } else if (this.phase === 'goat') { this.spin.v = dx * 0.5; this.spin.a += dx * 0.009; } else if (this.phase === 'globe') this.globe.drag(dx * 0.02, -dy * 0.02); }
   release() { this.globe.release(); }
-  zoom(k: number) { if (this.phase === 'tree') this.orbit.zoom = clamp(this.orbit.zoom * k, 0.8, 2.6); }
+  zoom(k: number) { if (this.phase === 'tree') this.orbit.zoom = clamp(this.orbit.zoom * k, 0.9, 2.4); }
   hover(cx: number, cy: number) { const r = this.aim(cx, cy); if (this.goat.k.v > 0.5 && r.intersectObject(this.goat.mesh).length) return true; if (this.phase !== 'tree' && this.phase !== 'gifts') return false; return (this.phase === 'tree' ? r.intersectObjects(this.tree.balls) : r.intersectObject(this.gifts.group)).length > 0; }
 
   // ---------- листівка: окремий кадр потрібного розміру
@@ -332,7 +335,9 @@ const from = performance.now(), spent = () => performance.now() - from; for (let
     const ts = this.tall ? 0.98 : 0.94, goal = this.tall && this.target === 'goat' ? 0.001 : ts; if (Math.abs(this.tree.group.scale.x - goal) > 0.002) this.tree.group.scale.setScalar(this.tree.group.scale.x + (goal - this.tree.group.scale.x) * (1 - Math.exp(-dt * 3.2)));
     this.sway.lerp(this.ptr, 1 - Math.exp(-dt * 2.6)); const { p, l } = this.pose, idle = k * (still ? 1 : 0.3), sw = ph === 'tree' ? 0.35 : 1;
     this.cam.position.set(p.x + this.sway.x * 1.25 * k * sw + Math.sin(t * 0.17) * 0.35 * idle * sw, Math.max(0.7, p.y - this.sway.y * 0.55 * k * sw + Math.sin(t * 0.23) * 0.12 * idle), p.z); this.cam.lookAt(l.x + this.sway.x * 0.35 * k, l.y, l.z);
-    const lift = ph === 'flight' && this.target !== 'hero' && WITH_DIGITS.includes(this.target) === false && SKY.includes(this.target) ? 0 : (this.lift[ph === 'show' ? 'finale' : this.target] ?? 0) * (ph === 'show' ? 0.35 : 1);
+    let lift = ph === 'flight' && this.target !== 'hero' && WITH_DIGITS.includes(this.target) === false && SKY.includes(this.target) ? 0 : (this.lift[ph === 'show' ? 'finale' : this.target] ?? 0) * (ph === 'show' ? 0.35 : 1);
+    // наближену ялинку тримаємо посередині вільного місця між шапкою й написом
+    if (ph === 'tree' && this.tall) lift += (this.h / 2 - ((this.textTop?.('tree') ?? this.h) + 64) / 2 - lift) * clamp((o.z - 1) / 0.5);
     this.liftNow += (lift - this.liftNow) * (1 - Math.exp(-dt * 3)); this.cam.setViewOffset(this.w, this.h, 0, this.liftNow, this.w, this.h);
     // чого не видно — того не малюємо
     const sky = still && SKY.includes(ph); this.lake.visible = !sky; this.tree.group.visible = !sky && this.tree.group.scale.x > 0.03; const u = this.digits.u; this.digits.group.visible = u.uForm.value > 0.001 || (u.uBurst.value < 0.999 && this.digits.gather.value > 0);
