@@ -16,26 +16,27 @@ import { createSnow, Fireworks } from './particles';
 import { createBeams, createCity, createCrystals, createFloaters } from './props';
 import { createGlobe } from './globe';
 import { createGifts } from './gifts';
+import { createGoat } from './goat';
 import { flat, mix, type Flat } from './mood';
 import { Sound } from './sound';
 import { clamp, smooth } from './util';
 
 export type Quality = 0 | 1 | 2;
-export type Hit = { kind: 'ball'; i: number } | { kind: 'gift'; i: number } | { kind: 'globe' | 'digits' | 'sky' };
+export type Hit = { kind: 'ball'; i: number } | { kind: 'gift'; i: number } | { kind: 'globe' | 'digits' | 'sky' | 'goat' };
 interface Pose { p: THREE.Vector3; l: THREE.Vector3 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const WITH_DIGITS: Phase[] = ['intro', 'hero', 'themes', 'finale', 'show'];
 const SKY: Phase[] = ['count', 'letter', 'greet'];
 
 export class World {
-  readonly sound = new Sound(); phase: Phase = 'intro'; onPhase?: (p: Phase) => void; onTheme?: (t: Theme) => void;
+  readonly sound = new Sound(); phase: Phase = 'intro'; onPhase?: (p: Phase) => void; onTheme?: (t: Theme) => void; onLost?: () => void;
   /** Де починається напис сцени: предмети завжди стоять над ним, хоч який екран */
   textTop: ((s: Scene) => number) | null = null;
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(34, 1, 0.1, 900);
   private composer!: EffectComposer; private bloom!: UnrealBloomPass; private grade!: ShaderPass;
   private time = { value: 0 }; private px = { value: 1 }; private flash = { value: new THREE.Color(0, 0, 0) }; private grid = { value: new THREE.Color(0, 0, 0) }; private ice = { value: new THREE.Color(1, 1, 1) };
   private sky; private land; private forest; private digits; private lake; private tree; private snow; private fw: Fireworks; private boomLight = new THREE.PointLight('#fff', 0, 260, 1.4);
-  private city; private crystals; private lanterns; private bokeh; private beams; private globe; private gifts;
+  private city; private crystals; private lanterns; private bokeh; private beams; private globe; private gifts; private goat; private seat: 'perch' | 'stage' | null = null; private spin = { a: 0, v: 0 }; private dirty = false;
   private ground: THREE.MeshStandardMaterial; private key = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight('#fff', '#0a0c1e', 1); private warm = new THREE.PointLight('#fff', 1, 30, 1.7);
   private pose: Pose = { p: V(0, 26, 60), l: V(0, 78, -120) }; private ptr = new THREE.Vector2(); private sway = new THREE.Vector2(); private ray = new THREE.Raycaster();
   private raf = 0; private last = 0; private tl: gsap.core.Timeline | null = null; private party: gsap.core.Timeline | null = null; private moodTw: gsap.core.Tween | null = null; private nextAuto = 3;
@@ -56,13 +57,15 @@ export class World {
     this.fw = new Fireworks(mob ? 14000 : 40000, this.time, this.px); this.fw.density = mob ? 0.6 : 1;
     this.city = createCity(this.time); this.crystals = createCrystals(env); this.beams = createBeams(this.time);
     this.lanterns = createFloaters('lantern', mob ? 50 : 90, this.time, this.px); this.bokeh = createFloaters('bokeh', mob ? 26 : 54, this.time, this.px);
-    this.globe = createGlobe(env, mob ? 700 : 1300, this.px); this.gifts = createGifts(env); this.globe.group.position.z = 0;
-    this.scene.add(this.sky.group, this.land, this.forest, this.city.mesh, this.crystals.group, this.beams.group, this.digits.group, this.lake, this.tree.group, this.globe.group, this.gifts.group, this.lanterns.points, this.bokeh.points, this.snow.points, this.fw.points);
+    this.globe = createGlobe(env, mob ? 700 : 1300, this.px); this.gifts = createGifts(env); this.goat = createGoat(env, this.time, this.px, mob); this.globe.group.position.z = 0;
+    this.scene.add(this.sky.group, this.land, this.forest, this.city.mesh, this.crystals.group, this.beams.group, this.digits.group, this.lake, this.tree.group, this.globe.group, this.gifts.group, this.goat.group, this.lanterns.points, this.bokeh.points, this.snow.points, this.fw.points);
     // на слабкому пристрої віддзеркалення оновлюється через кадр
     const mirror = this.lake.onBeforeRender; this.lake.onBeforeRender = (...a) => { this.odd = !this.odd; if (this.quality > 0 || this.odd) mirror.apply(this.lake, a); };
     this.key.position.set(-70, 46, 22); const front = new THREE.DirectionalLight('#6f7fd0', 0.1); front.position.set(20, 26, 40);
     this.scene.add(this.key, front, this.hemi, this.boomLight); this.tree.group.add(this.warm); this.warm.position.set(0, 3, 8); this.cam.layers.enable(1);
     this.setTheme(opts.theme, 0); this.build(); this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas.parentElement!); this.resize();
+    // телефон може відібрати відеопам'ять, поки вкладка у фоні
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.stopped = true; this.onLost?.(); }, { once: true });
     addEventListener('pointermove', this.onMove, { passive: true }); document.addEventListener('visibilitychange', this.onHide);
   }
 
@@ -105,10 +108,22 @@ export class World {
   private get tall() { return this.w / this.h < 0.95; }
   private layout() {
     const t = this.tall; this.digits.group.position.set(t ? 0 : -1.4, 0.02, 0); this.digits.group.rotation.y = t ? 0 : 0.1;
-    const x = t ? 0.4 : 8.7, z = t ? -8.5 : -7.2; this.tree.group.position.set(x, Math.max(0, heightAt(x, z)) - 0.05, z); this.tree.group.scale.setScalar(t ? 0.98 : 0.94); this.gifts.layout(t);
+    const x = t ? 0.4 : 8.7, z = t ? -8.5 : -7.2; this.tree.group.position.set(x, Math.max(0, heightAt(x, z)) - 0.05, z); if (this.target !== 'goat') this.tree.group.scale.setScalar(t ? 0.98 : 0.94); this.gifts.layout(t); this.sit(this.seat);
+  }
+  /** Коза: гірські кози люблять вершини, тож на головній вона стоїть на сімці, а у своїй сцені — на льоду */
+  private sit(seat: 'perch' | 'stage' | null) {
+    this.seat = seat; const g = this.goat.group, d = this.digits; if (seat === 'perch') { g.position.set(d.sevenX + (this.tall ? 0 : -0.3), d.height + 0.03, 0.05).applyAxisAngle(V(0, 1, 0), d.group.rotation.y).add(d.group.position); g.userData.s = this.tall ? 0.88 : 0.82; g.userData.a = Math.PI + 0.62; } else { g.position.set(0, 0, 0); g.userData.s = 1.5; g.userData.a = Math.PI + 0.75; }
+  }
+  private seatFor(p: Phase) { return p === 'goat' ? 'stage' : WITH_DIGITS.includes(p) ? 'perch' : null; }
+  /** Зникає на старому місці й вистрибує на новому */
+  private herd(tl: gsap.core.Timeline, seat: 'perch' | 'stage' | null, at: number) {
+    const k = this.goat.k; if (seat === this.seat && k.v > 0.9) return; if (k.v > 0) tl.to(k, { v: 0, duration: 0.35, ease: 'power2.in' }, 0);
+    if (seat) tl.add(() => { this.sit(seat); this.spin.a = this.spin.v = 0; }, at).to(k, { v: 1, duration: 0.5, ease: 'back.out(1.6)' }, at + 0.02).add(() => this.goat.hop(0.8), at + 0.1); else tl.add(() => { this.seat = null; }, 0.36);
   }
   /** На якій відстані предмет завширшки w займе частку k ширини кадру */
   private far(w: number, k: number) { return (w * 0.5) / (k * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * (this.w / this.h)); }
+  /** Відстань, з якої предмет заввишки hgt вміщується між шапкою й написом (вузький екран) */
+  private clear(s: Scene, hgt: number) { return (hgt * this.h) / (Math.max(110, (this.textTop?.(s) ?? this.h * 0.65) - 74) * 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2))); }
   private at(s: Scene): Pose {
     const t = this.tall, low = this.h < 520, W = this.digits.width;
     if (s === 'count' || s === 'letter') return t ? { p: V(-6.4, 7, -14), l: V(-4, 27, -66) } : { p: V(0, 7, -9), l: V(0, 23, -60) };
@@ -117,7 +132,8 @@ export class World {
       const g = this.tree.group.position, o = this.orbit, room = Math.max(120, (this.textTop?.('tree') ?? this.h * 0.65) - 78), d = (t ? Math.max(this.far(9.4, 0.92), (14.2 * this.h) / (room * 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)))) : low ? 30 : 25.5) / o.z, a = t ? 0 : 0.46, y = 5.6 + (this.tree.H - 6.6) * (o.z - 1) * 0.25, p = V(g.x + Math.sin(a) * d, Math.max(1, y + Math.sin(o.tilt) * d * 0.5), g.z + Math.cos(a) * d), side = t ? 0 : (5.4 / o.z) * Math.min(1.25, this.w / this.h / 1.6);
       return { p, l: V(g.x - Math.cos(a) * side, y + (t ? 0.8 : 0.6), g.z + Math.sin(a) * side) };
     }
-    if (s === 'globe') { const d = t ? Math.max(17.5, this.far(5.6, 0.74)) : low ? 17 : 15.5; return { p: V(0, 4, d), l: V(t ? 0 : -3.1 * Math.min(1.2, this.w / this.h / 1.6), t ? 3.4 : 3.1, 0) }; }
+    if (s === 'goat') { const d = t ? Math.max(15.5, this.far(5.2, 0.8), this.clear(s, 6)) : low ? 14.5 : 13.5; return { p: V(t ? 0 : -0.5, 3.3, d), l: V(t ? 0 : -2.7 * Math.min(1.2, this.w / this.h / 1.6), t ? 2.9 : 2.75, 0) }; }
+    if (s === 'globe') { const d = t ? Math.max(17.5, this.far(5.6, 0.74), this.clear(s, 6.9)) : low ? 17 : 15.5; return { p: V(0, 4, d), l: V(t ? 0 : -3.1 * Math.min(1.2, this.w / this.h / 1.6), t ? 3.4 : 3.1, 0) }; }
     if (s === 'gifts') { const d = t ? this.far(6.4, 0.86) : Math.max(19, this.far(13.6, 0.66)); return t ? { p: V(0, 8.5, d), l: V(0, 2.2, 0) } : { p: V(0, 5.6, d), l: V(0, 1.4, 0) }; }
     if (t) { const d = this.far(W, 1 / 1.1) * (s === 'themes' ? 1.06 : 1) * (this.back[s] ?? 1); return { p: V(0, (s === 'themes' ? 4.6 : 3.1) + d * 0.035, d), l: V(0, 3.1 + d * 0.012, 0) }; }
     const d = Math.max(17.5, this.far(W, 1 / (low ? 2.5 : s === 'themes' ? 2.15 : 1.8))) * (this.back[s] ?? 1);
@@ -126,9 +142,9 @@ export class World {
   private fit() {
     this.cam.clearViewOffset(); 
     for (const s of [...SCENES, 'letter'] as Scene[]) {
-      if (SKY.includes(s) || (!this.tall && (s === 'tree' || s === 'globe'))) { this.lift[s] = 0; continue; }
+      if (SKY.includes(s) || (!this.tall && (s === 'tree' || s === 'globe' || s === 'goat'))) { this.lift[s] = 0; continue; }
       const g = this.tree.group.position, roomy = WITH_DIGITS.includes(s); this.back[s] = 1;
-      for (let i = 0; i < (this.tall ? 7 : 12); i++) {
+      for (let i = 0; i < (this.tall ? 7 : 18); i++) {
       const h = this.at(s); this.cam.position.copy(h.p); this.cam.lookAt(h.l); this.cam.updateMatrixWorld();
       const foot = V(s === 'tree' ? this.tree.group.position.x : 0, -0.15, s === 'gifts' ? (this.tall ? 3.2 : 1.8) : s === 'tree' ? this.tree.group.position.z + 2 : 0).project(this.cam).y;
       this.lift[s] = Math.max(0, (0.5 - foot / 2) * this.h + 12 - (this.textTop?.(s) ?? this.h));
@@ -137,7 +153,11 @@ export class World {
       }
     }
   }
-  private set(p: Phase) { this.phase = p; this.onPhase?.(p); }
+  private set(p: Phase) {
+    this.phase = p; this.onPhase?.(p);
+    // екран повернули під час польоту — м'яко стати на місце
+    if (this.dirty && p !== 'flight' && p !== 'show' && p !== 'intro') { this.dirty = false; const h = this.at(p); gsap.to(this.pose.p, { ...h.p, duration: 0.7 }); gsap.to(this.pose.l, { ...h.l, duration: 0.7 }); }
+  }
   private fly(tl: gsap.core.Timeline, pts: THREE.Vector3[], look: THREE.Vector3, dur: number, at: number) {
     const c = new THREE.CatmullRomCurve3([this.pose.p.clone(), ...pts], false, 'centripetal'), k = { v: 0 }, l0 = this.pose.l.clone();
     tl.to(k, { v: 1, duration: dur, ease: 'power2.inOut', onUpdate: () => { c.getPoint(k.v, this.pose.p); this.pose.l.lerpVectors(l0, look, smooth(0, 1, k.v)); } }, at);
@@ -158,7 +178,7 @@ export class World {
   }
 
   /** Усі шейдери готуються до заставки, тож перші польоти не смикаються */
-  async prepare() { this.renderer.setRenderTarget(this.composer.renderTarget1); const p = this.renderer.compileAsync(this.scene, this.cam); this.renderer.setRenderTarget(null); await Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]); }
+  async prepare() { await this.goat.load(); this.renderer.setRenderTarget(this.composer.renderTarget1); const p = this.renderer.compileAsync(this.scene, this.cam); this.renderer.setRenderTarget(null); await Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]); }
   /** Заставка: зорі → сяйво → озеро; пил збирається в 2027 */
   start() {
     this.t0 = this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); this.resize(); const u = this.digits.u, g = this.grade.uniforms.uFade; this.tree.on.value = 0; if (this.calm) return this.settle();
@@ -166,13 +186,13 @@ export class World {
     tl.fromTo(g, { value: 1 }, { value: 0, duration: 1.6, ease: 'power1.out' }, 0);
     tl.to(this.pose.p, { ...h.p, duration: 5.4, ease: 'power3.inOut' }, 0.3).to(this.pose.l, { ...h.l, duration: 5.4, ease: 'power3.inOut' }, 0.3);
     tl.fromTo(this.digits.gather, { value: 0 }, { value: 1, duration: 4, ease: 'power1.inOut' }, 1.5).fromTo(u.uForm, { value: 0 }, { value: 1, duration: 2.1, ease: 'power1.in' }, 4.3);
-    tl.to(this.tree.on, { value: 1, duration: 2.2, ease: 'power1.inOut' }, 4.2).add(() => { this.sweep(); this.set('hero'); }, 6.3).add(() => this.volley(3), 6.5);
+    tl.to(this.tree.on, { value: 1, duration: 2.2, ease: 'power1.inOut' }, 4.2).add(() => { this.sweep(); this.set('hero'); }, 6.3); this.herd(tl, 'perch', 6.2); tl.add(() => this.volley(3), 6.5);
   }
   settle() { this.jump('hero'); this.tree.on.value = 1; gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.5 }); this.sweep(); if (!this.calm) this.volley(3); }
   /** Одразу в сцену, без польоту */
   jump(s: Scene) {
     this.tl?.kill(); this.party?.kill(); this.target = s; this.orbit.zoom = this.orbit.z = 1; const h = this.at(s), u = this.digits.u, on = WITH_DIGITS.includes(s); this.pose.p.copy(h.p); this.pose.l.copy(h.l);
-    u.uForm.value = on ? 1 : 0; u.uBurst.value = on ? 0 : 1; this.digits.gather.value = 1; this.stage(null, s, 0); this.gifts.reset(); this.liftNow = this.lift[s] ?? 0; this.set(s);
+    u.uForm.value = on ? 1 : 0; u.uBurst.value = on ? 0 : 1; this.digits.gather.value = 1; this.stage(null, s, 0); this.gifts.reset(); this.goat.still(); this.spin.a = 0; const seat = this.seatFor(s); if (seat) this.sit(seat); else this.seat = null; this.goat.k.v = seat ? 1 : 0; this.liftNow = this.lift[s] ?? 0; this.set(s);
   }
   go(s: Scene) {
     if (s === this.target && this.phase !== 'intro' && this.phase !== 'show') return; if (this.phase === 'intro') { this.tree.on.value = 1; this.grade.uniforms.uFade.value = 0; }
@@ -186,10 +206,10 @@ export class World {
       tl.to(this.pose.p, { x: z, y: 2.35, z: 6.2, duration: 2.1, ease: 'power2.in' }, 0.25).to(this.pose.l, { x: z, y: 2.5, z: -8, duration: 2.1, ease: 'power2.in' }, 0.25);
       const m = this.tall ? { p: V(-6.6, 3.2, -5.5), l: V(-6, 9, -44) } : { p: V(z, 2.8, -3), l: V(z * 0.5, 8, -40) };
       tl.to(this.pose.p, { ...m.p, duration: 0.75, ease: 'none' }, 2.35).to(this.pose.l, { ...m.l, duration: 0.75, ease: 'none' }, 2.35).to(this.pose.p, { ...h.p, duration: 2.6, ease: 'power2.out' }, 3.1).to(this.pose.l, { ...h.l, duration: 2.6, ease: 'power2.out' }, 3.1);
-      this.form(tl, false, 1.75); this.stage(tl, s, 0); tl.add(() => this.volley(8), 2.7).add(() => this.set(s), 4.4); return;
+      this.form(tl, false, 1.75); this.herd(tl, null, 0); this.stage(tl, s, 0); tl.add(() => this.volley(8), 2.7).add(() => this.set(s), 4.4); return;
     }
     const cross = P.z < 0 !== h.p.z < 0, mid = cross ? [V((P.x + h.p.x) / 2 - 3, 18, Math.max(3, (P.z + h.p.z) / 2))] : [], dur = cross ? 3.4 : 2.6;
-    this.fly(tl, [...mid, h.p], h.l, dur, 0); this.form(tl, digits, digits ? 0.5 : 0); this.stage(tl, s, digits ? 0 : dur - 1.9); tl.add(() => this.set(s), dur - 0.5);
+    this.fly(tl, [...mid, h.p], h.l, dur, 0); this.herd(tl, this.seatFor(s), s === 'goat' ? dur - 1.1 : digits && this.digits.u.uForm.value < 0.9 ? 2.9 : 0.4); this.form(tl, digits, digits ? 0.5 : 0); this.stage(tl, s, digits ? 0 : dur - 1.9); tl.add(() => this.set(s), dur - 0.5);
   }
   private sweep() { gsap.fromTo(this.digits.u.uSweep, { value: -8 }, { value: 10, duration: 2.4, ease: 'power1.inOut' }); }
 
@@ -199,16 +219,16 @@ export class World {
     const done = () => { this.setTheme(own, 1.6); this.set('finale'); this.onShowEnd?.(); }; this.own = own;
     if (this.calm) { for (let i = 0; i < 4; i++) tl.add(() => this.volley(3), i * 1.2); tl.add(done, 5); return; }
     const R = h.p.distanceTo(V(0, h.p.y, 0)), place = () => { const a = o.a; this.pose.p.set(Math.sin(a) * R * 1.02, h.p.y + 1.6 * Math.sin(Math.abs(a) * 2.2), Math.cos(a) * R * 1.02); this.pose.l.set(h.l.x * (1 - Math.abs(a)), h.l.y + 0.6, 0); };
-    tl.to(this.tree.on, { value: 0, duration: 0.7 }, 0).to(this.grade.uniforms.uFade, { value: 0.55, duration: 0.7 }, 0); this.form(tl, false, 0);
+    tl.to(this.tree.on, { value: 0, duration: 0.7 }, 0).to(this.grade.uniforms.uFade, { value: 0.55, duration: 0.7 }, 0); this.form(tl, false, 0); this.herd(tl, null, 0); tl.add(() => this.sit('perch'), 4.2).to(this.goat.k, { v: 1, duration: 0.5, ease: 'back.out(1.6)' }, 4.25);
     tl.fromTo(o, { a: 0 }, { a: -0.62, duration: 3.4, ease: 'sine.inOut', onUpdate: place }, 0.2).to(o, { a: 0.6, duration: 9, ease: 'sine.inOut', onUpdate: place }, 3.6).to(o, { a: 0, duration: 4, ease: 'sine.inOut', onUpdate: place }, 12.6);
     tl.to(this.grade.uniforms.uFade, { value: 0, duration: 1 }, 1.6).to(this.tree.on, { value: 1, duration: 2 }, 2);
     tl.add(() => { this.digits.u.uBurst.value = 0; this.digits.gather.value = 0; }, 2.1).to(this.digits.gather, { value: 1, duration: 1.9, ease: 'power1.inOut' }, 2.12).to(this.digits.u.uForm, { value: 1, duration: 1.1, ease: 'power1.in' }, 3.2);
     (['winter', 'cyber', 'tale', 'fest'] as ThemeId[]).forEach((id, i) => tl.add(() => this.setTheme(id, 1.5), 4.4 + i * 2.9));
-    for (let i = 0; i < 13; i++) tl.add(() => { this.volley(2 + Math.floor(i / 3)); this.sweep(); }, 4.2 + i * 0.95);
+    for (let i = 0; i < 13; i++) tl.add(() => { this.volley(2 + Math.floor(i / 3)); this.sweep(); if (i % 2) this.goat.hop(); }, 4.2 + i * 0.95);
     tl.add(() => { this.volley(12); this.fw.launch(this.spot(), 0.4, 1.5, 'heart', 0); }, 16.4).add(done, 18.2);
   }
   onShowEnd?: () => void; private own: ThemeId = 'gold';
-  private stopShow() { this.tl?.kill(); const u = this.digits.u; u.uForm.value = 1; u.uBurst.value = 0; this.digits.gather.value = 1; gsap.to(this.tree.on, { value: this.lit, duration: 0.6 }); gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.4 }); this.setTheme(this.own, 1); }
+  private stopShow() { this.tl?.kill(); this.sit('perch'); this.goat.k.v = 1; const u = this.digits.u; u.uForm.value = 1; u.uBurst.value = 0; this.digits.gather.value = 1; gsap.to(this.tree.on, { value: this.lit, duration: 0.6 }); gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.4 }); this.setTheme(this.own, 1); }
   cancelShow() { if (this.phase !== 'show') return; this.stopShow(); this.target = 'finale'; const h = this.at('finale'), tl = (this.tl = gsap.timeline()); this.fly(tl, [h.p], h.l, 1.2, 0); this.set('finale'); }
 
   // ---------- салюти
@@ -226,34 +246,37 @@ export class World {
     this.fw.launch(V(cx, sky ? y + 2 : t ? y - 3.5 : y - 0.5, z + 4), 1.7, sky ? 1.7 : t ? 1 : 1.15, 'heart', undefined, 0.6);
   }
   /** Опівночі: двадцять секунд безперервного салюту */
-  celebrate() { this.sound.chime(); this.salute(); this.party?.kill(); this.party = gsap.timeline(); for (let i = 1; i < (this.tall ? 7 : 12); i++) this.party.add(() => this.volley(this.calm ? 2 : 6), i * 1.7); }
+  celebrate() { this.sound.chime(); this.goat.hop(1.2); this.salute(); this.party?.kill(); this.party = gsap.timeline(); for (let i = 1; i < (this.tall ? 7 : 18); i++) this.party.add(() => this.volley(this.calm ? 2 : 6), i * 1.7); }
   private aim(cx: number, cy: number) { const b = this.canvas.getBoundingClientRect(); this.ray.layers.enableAll(); this.ray.setFromCamera(new THREE.Vector2(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1), this.cam); return this.ray; }
   tap(cx: number, cy: number): Hit {
     const ray = this.aim(cx, cy), p = this.phase;
+    if (this.goat.k.v > 0.5 && ray.intersectObject(this.goat.mesh)[0]) { this.poke(); return { kind: 'goat' }; }
     if (p === 'tree') { const hit = ray.intersectObjects(this.tree.balls)[0]; if (hit) { this.fw.sparkle(hit.point, 46); this.sound.chime(); const k = this.tree.balls.indexOf(hit.object as never), i = hit.instanceId ?? 0; this.swing(k, i); return { kind: 'ball', i: k * 17 + i }; } }
     if (p === 'gifts') { const hit = ray.intersectObject(this.gifts.group)[0]; if (hit) { let o: THREE.Object3D | null = hit.object; while (o && o.userData.i === undefined) o = o.parent; if (o) { this.openGift(o.userData.i as number); return { kind: 'gift', i: o.userData.i as number }; } } }
     if (p === 'globe' && ray.intersectObject(this.globe.group)[0]) { this.shake(); return { kind: 'globe' }; }
     if (WITH_DIGITS.includes(p)) { const hit = ray.intersectObject(this.digits.mesh)[0]; if (hit) { this.fw.sparkle(hit.point, 90); this.sweep(); this.sound.chime(); return { kind: 'digits' }; } }
     const o = ray.ray.origin, d = ray.ray.direction, z = this.pose.p.z < 0 ? -66 : -50, t = (z - o.z) / d.z; this.fw.launch(t > 0 ? V(o.x + d.x * t, clamp(o.y + d.y * t, 9, 58), z) : this.spot(), 0, 1.05); return { kind: 'sky' };
   }
+  /** Коза стрибає, з-під копит сиплються іскри */
+  poke() { const g = this.goat.group, at = g.position.clone(); at.y += 0.3; this.goat.hop(this.seat === 'perch' ? 0.8 : 1); this.fw.sparkle(at, 90); this.sound.chime(); }
   private swing(k: number, i: number) { const im = this.tree.balls[k], m = new THREE.Matrix4(), b = new THREE.Matrix4(); im.getMatrixAt(i, b); const o = { v: 1 }; gsap.to(o, { v: 0, duration: 1.5, ease: 'power1.out', onUpdate: () => { const s = 1 + 0.35 * o.v * Math.abs(Math.cos(o.v * 16)); m.copy(b).scale(V(s, s, s)); im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } }); }
   openGift(i: number) { this.gifts.open(i); const g = this.gifts.boxes[i]; if (g) { this.fw.sparkle(g.g.getWorldPosition(V(0, 0, 0)).setY(2.4), 130); this.sound.chime(); } }
   shake() { this.globe.shake(1); this.sound.chime(); }
-  drag(dx: number, dy: number) { if (this.phase === 'tree') { this.orbit.v = dx * 0.0075 * 60; this.orbit.a += dx * 0.0075; this.orbit.tilt = clamp(this.orbit.tilt + dy * 0.002, -0.25, 0.7); } else if (this.phase === 'globe') this.globe.drag(dx * 0.02, -dy * 0.02); }
+  drag(dx: number, dy: number) { if (this.phase === 'tree') { this.orbit.v = dx * 0.0075 * 60; this.orbit.a += dx * 0.0075; this.orbit.tilt = clamp(this.orbit.tilt + dy * 0.002, -0.25, 0.7); } else if (this.phase === 'goat') { this.spin.v = dx * 0.5; this.spin.a += dx * 0.009; } else if (this.phase === 'globe') this.globe.drag(dx * 0.02, -dy * 0.02); }
   release() { this.globe.release(); }
   zoom(k: number) { if (this.phase === 'tree') this.orbit.zoom = clamp(this.orbit.zoom * k, 0.8, 2.6); }
-  hover(cx: number, cy: number) { if (this.phase !== 'tree' && this.phase !== 'gifts') return false; const r = this.aim(cx, cy); return (this.phase === 'tree' ? r.intersectObjects(this.tree.balls) : r.intersectObject(this.gifts.group)).length > 0; }
+  hover(cx: number, cy: number) { const r = this.aim(cx, cy); if (this.goat.k.v > 0.5 && r.intersectObject(this.goat.mesh).length) return true; if (this.phase !== 'tree' && this.phase !== 'gifts') return false; return (this.phase === 'tree' ? r.intersectObjects(this.tree.balls) : r.intersectObject(this.gifts.group)).length > 0; }
 
   // ---------- листівка: окремий кадр потрібного розміру
   snapshot(w: number, h: number): HTMLCanvasElement {
     this.moodTw?.progress(1); const fade = this.grade.uniforms.uFade.value as number; this.grade.uniforms.uFade.value = 0;
-    const keep = { p: this.pose.p.clone(), l: this.pose.l.clone(), w: this.w, h: this.h, ph: this.phase, lift: this.liftNow, f: this.digits.u.uForm.value, b: this.digits.u.uBurst.value, g: this.digits.gather.value, on: this.tree.on.value, tg: this.target };
+    const keep = { p: this.pose.p.clone(), l: this.pose.l.clone(), w: this.w, h: this.h, ph: this.phase, lift: this.liftNow, f: this.digits.u.uForm.value, b: this.digits.u.uBurst.value, g: this.digits.gather.value, on: this.tree.on.value, tg: this.target, seat: this.seat, gk: this.goat.k.v };
     this.w = w; this.h = h; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(1); this.composer.setSize(w, h); this.cam.aspect = w / h; this.cam.fov = 38; this.cam.updateProjectionMatrix(); this.px.value = h / 840; this.layout(); this.cam.clearViewOffset();
-    const s = this.at('hero'); this.pose.p.copy(s.p); this.pose.l.copy(s.l); this.phase = 'hero'; this.digits.u.uForm.value = 1; this.digits.u.uBurst.value = 0; this.digits.gather.value = 1; this.tree.on.value = 1; const gl = this.globe.group.visible, gi = this.gifts.group.visible; this.globe.group.visible = this.gifts.group.visible = false; this.target = 'hero';
+    const s = this.at('hero'); this.pose.p.copy(s.p); this.pose.l.copy(s.l); this.phase = 'hero'; this.digits.u.uForm.value = 1; this.digits.u.uBurst.value = 0; this.digits.gather.value = 1; this.tree.on.value = 1; const gl = this.globe.group.visible, gi = this.gifts.group.visible; this.globe.group.visible = this.gifts.group.visible = false; this.target = 'hero'; this.goat.still(); this.sit('perch'); this.goat.k.v = 1;
     for (const [x, y, k] of [[-13, 33, 0], [12, 38, 1], [1, 44, 2]]) this.fw.launch(V(x, y, -52), k * 0.12, 1.05, k === 1 ? 'willow' : 'peony'); const lf = this.lift.hero; this.lift.hero = h * 0.03; this.liftNow = h * 0.03;
     for (let i = 0; i < 40; i++) this.step(0.05, false); this.nextAuto = this.time.value + 2; this.composer.render(0.01);
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h); this.grade.uniforms.uFade.value = fade;
-    this.pose.p.copy(keep.p); this.pose.l.copy(keep.l); this.phase = keep.ph; this.target = keep.tg; this.liftNow = keep.lift; this.lift.hero = lf; this.digits.u.uForm.value = keep.f; this.digits.u.uBurst.value = keep.b; this.digits.gather.value = keep.g; this.tree.on.value = keep.on; this.globe.group.visible = gl; this.gifts.group.visible = gi; this.resize(); this.composer.render(0.01); return c;
+    this.pose.p.copy(keep.p); this.pose.l.copy(keep.l); this.phase = keep.ph; this.target = keep.tg; this.goat.k.v = keep.gk; this.seat = keep.seat; this.liftNow = keep.lift; this.lift.hero = lf; this.digits.u.uForm.value = keep.f; this.digits.u.uBurst.value = keep.b; this.digits.gather.value = keep.g; this.tree.on.value = keep.on; this.globe.group.visible = gl; this.gifts.group.visible = gi; this.resize(); this.composer.render(0.01); return c;
   }
 
   // ---------- налаштування
@@ -273,7 +296,7 @@ export class World {
     const e = this.canvas.parentElement!; this.w = Math.max(1, e.clientWidth); this.h = Math.max(1, e.clientHeight);
     const pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][this.quality]) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); this.composer.setPixelRatio(pr); this.composer.setSize(this.w, this.h);
     this.cam.aspect = this.w / this.h; this.cam.fov = this.tall ? 38 : 34; this.cam.updateProjectionMatrix(); this.px.value = (this.h * pr) / 840; this.sky.starPx.value = pr; this.layout(); this.fit();
-    if (this.phase !== 'intro' && this.phase !== 'flight' && this.phase !== 'show') { const h = this.at(this.phase); this.pose.p.copy(h.p); this.pose.l.copy(h.l); }
+    if (this.phase !== 'intro' && this.phase !== 'flight' && this.phase !== 'show') { const h = this.at(this.phase); this.pose.p.copy(h.p); this.pose.l.copy(h.l); } else this.dirty = true;
   }
   /** Напис змінив висоту — підсунути предмети */
   refit() { this.fit(); }
@@ -295,14 +318,18 @@ export class World {
     if (ph === 'tree') { o.a += o.v * dt + 0.1 * dt * k; o.v *= Math.exp(-dt * 2.4); o.z += (o.zoom - o.z) * (1 - Math.exp(-dt * 6)); const h = this.at('tree'); this.pose.p.lerp(h.p, 1 - Math.exp(-dt * 7)); this.pose.l.lerp(h.l, 1 - Math.exp(-dt * 7)); }
     else { const near = Math.round(o.a / (Math.PI * 2)) * Math.PI * 2; o.a += (near - o.a) * (1 - Math.exp(-dt * 1.6)); }
     this.tree.group.rotation.y = o.a;
+    // на вузькому екрані ялинка стоїть просто за козою й заважає її роздивитися
+    const ts = this.tall ? 0.98 : 0.94, goal = this.tall && this.target === 'goat' ? 0.001 : ts; if (Math.abs(this.tree.group.scale.x - goal) > 0.002) this.tree.group.scale.setScalar(this.tree.group.scale.x + (goal - this.tree.group.scale.x) * (1 - Math.exp(-dt * 3.2)));
     this.sway.lerp(this.ptr, 1 - Math.exp(-dt * 2.6)); const { p, l } = this.pose, idle = k * (still ? 1 : 0.3), sw = ph === 'tree' ? 0.35 : 1;
     this.cam.position.set(p.x + this.sway.x * 1.25 * k * sw + Math.sin(t * 0.17) * 0.35 * idle * sw, Math.max(0.7, p.y - this.sway.y * 0.55 * k * sw + Math.sin(t * 0.23) * 0.12 * idle), p.z); this.cam.lookAt(l.x + this.sway.x * 0.35 * k, l.y, l.z);
     const lift = ph === 'flight' && this.target !== 'hero' && WITH_DIGITS.includes(this.target) === false && SKY.includes(this.target) ? 0 : (this.lift[ph === 'show' ? 'finale' : this.target] ?? 0) * (ph === 'show' ? 0.35 : 1);
     this.liftNow += (lift - this.liftNow) * (1 - Math.exp(-dt * 3)); this.cam.setViewOffset(this.w, this.h, 0, this.liftNow, this.w, this.h);
     // чого не видно — того не малюємо
-    const sky = still && SKY.includes(ph); this.lake.visible = this.tree.group.visible = !sky; const u = this.digits.u; this.digits.group.visible = u.uForm.value > 0.001 || (u.uBurst.value < 0.999 && this.digits.gather.value > 0);
+    const sky = still && SKY.includes(ph); this.lake.visible = !sky; this.tree.group.visible = !sky && this.tree.group.scale.x > 0.03; const u = this.digits.u; this.digits.group.visible = u.uForm.value > 0.001 || (u.uBurst.value < 0.999 && this.digits.gather.value > 0);
     this.tree.star.rotation.y = t * 0.5 * k; this.tree.halo.material.opacity = (0.8 + Math.sin(t * 1.6) * 0.14 * k) * smooth(0.9, 1, this.tree.on.value); this.warm.intensity = (this.target === 'gifts' || this.target === 'globe' ? 0.25 : 1) * this.tree.on.value * (0.93 + 0.07 * Math.sin(t * 2.3)); this.tree.star.material.emissiveIntensity = 0.12 + 0.88 * smooth(0.85, 1, this.tree.on.value);
     if (this.beams.group.visible) this.beams.step(k ? t : 2); this.globe.step(dt, t);
+    const gg = this.goat.group, gk = this.goat.k.v; gg.visible = gk > 0.01; if (gg.visible) { this.spin.a += this.spin.v * dt; this.spin.v *= Math.exp(-dt * 3); if (Math.abs(this.spin.v) < 0.05 && this.phase === 'goat') this.spin.a *= Math.exp(-dt * 0.35); gg.scale.setScalar(gk * (gg.userData.s as number)); gg.rotation.y = (gg.userData.a as number) + this.spin.a; }
+    this.goat.step(dt, t, this.sway.x, this.sway.y, this.calm);
     // спалахи освітлюють сніг, хмари й лід
     const f = this.flash.value.multiplyScalar(Math.exp(-dt * 3.4)); this.boomLight.intensity *= Math.exp(-dt * 4.2);
     for (let i = this.fw.booms.length - 1; i >= 0; i--) { const b = this.fw.booms[i]; if (t < b.t) continue; this.fw.booms.splice(i, 1); const q = 0.13 * b.power; f.setRGB(Math.min(f.r + b.color.r * q, 0.2), Math.min(f.g + b.color.g * q, 0.2), Math.min(f.b + b.color.b * q, 0.2)); this.boomLight.position.copy(b.pos); this.boomLight.color.copy(b.color); this.boomLight.intensity = 130 * b.power; this.sound.boom(b.power, b.pos.distanceTo(this.cam.position)); }

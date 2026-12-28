@@ -17,7 +17,7 @@ export function createLake(size: number, time: { value: number }, flash: { value
           float frost=vn(w*.5)*.6+vn(w*1.9)*.4;float fine=vn(w*9.);
           vec2 wob=(vec2(vn(w*2.4),vn(w*2.4+31.))-.5)*.010+(vec2(vn(w*14.),vn(w*14.+9.))-.5)*.0035;
           float bl=.0012+.0065*frost;vec3 r=vec3(0.);float tw=0.;
-          for(int i=0;i<9;i++){float k=float(i)-4.;float g=exp(-k*k*.11);r+=texture2D(tDiffuse,uv+wob+vec2((h21(w*50.+k)-.5)*bl,k*bl)).rgb*g;tw+=g;}r/=tw;
+          for(int i=0;i<9;i++){float k=float(i)-4.;float g=exp(-k*k*.11);r+=texture2D(tDiffuse,uv+wob+vec2((h21(w*50.+k)-.5)*bl,k*bl)).rgb*g;tw+=g;}r=min(r/tw,vec3(1.5));
           vec3 v=normalize(cameraPosition-vW);float fr=pow(1.-max(v.y,0.),3.);
           vec3 ice=mix(vec3(.012,.022,.05),vec3(.035,.06,.12),frost)*uIce;
           vec2 c1=cell(w*.32+vn(w*.8)*.5),c2=cell(w*1.1+vn(w*2.)*.4+4.);

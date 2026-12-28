@@ -22,7 +22,7 @@ export function studioEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
 
 export function createDigits(env: THREE.Texture, time: { value: number }, dustCount: number, px: { value: number }) {
   const group = new THREE.Group(), geos: THREE.BufferGeometry[] = [];
-  let x = 0, zeroX = 0;
+  let x = 0, zeroX = 0, sevenX = 0;
   for (const ch of '2027') {
     const g = GLYPHS[ch], path = new THREE.ShapePath();
     for (const [op, ...a] of g.c) {
@@ -35,12 +35,12 @@ export function createDigits(env: THREE.Texture, time: { value: number }, dustCo
     const subs = path.subPaths.map((s) => ({ s, a: Math.abs(THREE.ShapeUtils.area(s.getPoints(8))) })).sort((p, q) => q.a - p.a);
     const shape = new THREE.Shape(subs[0].s.getPoints(26)); for (const h of subs.slice(1)) shape.holes.push(new THREE.Path(h.s.getPoints(26)));
     const e = new THREE.ExtrudeGeometry(shape, { depth: 0.17, bevelEnabled: true, bevelThickness: 0.034, bevelSize: 0.019, bevelOffset: -0.012, bevelSegments: 6, curveSegments: 26 });
-    e.translate(x, 0, -0.085); if (ch === '0') zeroX = x + g.w / 2; geos.push(e); x += g.w * 0.985;
+    e.translate(x, 0, -0.085); if (ch === '0') zeroX = x + g.w / 2; if (ch === '7') sevenX = x + g.w / 2; geos.push(e); x += g.w * 0.985;
   }
   const geo = mergeGeometries(geos)!; geo.computeBoundingBox();
   const b = geo.boundingBox!.clone(), k = HEIGHT / (b.max.y - b.min.y), cx = (b.min.x + b.max.x) / 2;
   geo.translate(-cx, -b.min.y, 0); geo.scale(k, k, k);
-  const width = (b.max.x - b.min.x) * k; zeroX = (zeroX - cx) * k;
+  const width = (b.max.x - b.min.x) * k; zeroX = (zeroX - cx) * k; sevenX = (sevenX - cx) * k;
 
   const u = { uForm: { value: 0 }, uSweep: { value: -1 }, uBurst: { value: 0 }, uTime: time,
     uFace: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uMR: { value: new THREE.Vector4(1, 1, 0.2, 0.2) }, uDA: { value: new THREE.Color() }, uDB: { value: new THREE.Color() } };
@@ -88,5 +88,5 @@ export function createDigits(env: THREE.Texture, time: { value: number }, dustCo
     fragmentShader: `varying float a;varying vec3 c;void main(){float r=length(gl_PointCoord-.5)*2.;float k=max(0.,1.-r);gl_FragColor=vec4(c*(k*k*1.2+pow(k,6.)*3.)*a,1.);}`,
   }));
   dust.frustumCulled = false; dust.layers.set(1); group.add(dust);
-  return { group, mesh, mat, u, gather: (dust.material as THREE.ShaderMaterial).uniforms.uGather as { value: number }, width, zeroX, height: HEIGHT };
+  return { group, mesh, mat, u, gather: (dust.material as THREE.ShaderMaterial).uniforms.uGather as { value: number }, width, zeroX, sevenX, height: HEIGHT };
 }

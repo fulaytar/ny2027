@@ -15,7 +15,7 @@ export function usePointer(world: RefObject<World | null>, onHit: (h: Hit) => vo
       },
       onPointerUp: (e: E<HTMLCanvasElement>) => {
         const w = world.current, had = s.pts.has(e.pointerId); end(e); if (!w || !had || s.multi) return; const dx = e.clientX - s.x, dy = e.clientY - s.y;
-        if (s.moved < 12) onHit(w.tap(e.clientX, e.clientY)); else if (w.phase !== 'tree' && w.phase !== 'globe' && e.pointerType !== 'mouse' && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) step(dy < 0 ? 1 : -1);
+        if (s.moved < 12) onHit(w.tap(e.clientX, e.clientY)); else if (w.phase !== 'tree' && w.phase !== 'globe' && w.phase !== 'goat' && e.pointerType !== 'mouse' && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) step(dy < 0 ? 1 : -1);
       },
       onPointerCancel: end,
     };

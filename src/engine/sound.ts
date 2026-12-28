@@ -1,5 +1,6 @@
 import fxUrl from '../assets/fx.mp3?url';
 import musicUrl from '../assets/music.mp3?url';
+import { bytes } from '../lib/file';
 
 /** У fx.mp3 підряд: чотири вибухи й дзвіночок, кожен на три секунди */
 const SLOT = 3, CHIME = 4;
@@ -21,7 +22,7 @@ export class Sound {
     if (on) { void c.resume().catch(() => undefined); await this.song?.play().catch(() => undefined); } else this.idle = window.setTimeout(() => { this.song?.pause(); void c.suspend(); }, 900);
   }
   private async load(c: AudioContext) {
-    try { this.fx = await c.decodeAudioData(fxUrl.startsWith('data:') ? Uint8Array.from(atob(fxUrl.slice(fxUrl.indexOf(',') + 1)), (x) => x.charCodeAt(0)).buffer : await (await fetch(fxUrl)).arrayBuffer()); } catch { /* без ефектів — музика однаково грає */ }
+    try { this.fx = await c.decodeAudioData(await bytes(fxUrl)); } catch { /* без ефектів — музика однаково грає */ }
   }
   private play(slot: number, volume: number, rate = 1, delay = 0) {
     const c = this.c; if (!c || !this.on || !this.fx || c.state !== 'running' || this.playing > 9) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.fx; s.playbackRate.value = rate; g.gain.value = volume; s.connect(g).connect(this.out); this.playing++; s.onended = () => { this.playing--; g.disconnect(); }; s.start(c.currentTime + delay, slot * SLOT, SLOT - 0.05);

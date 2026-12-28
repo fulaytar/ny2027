@@ -20,7 +20,7 @@ export function Countdown({ onMoment }: { onMoment: () => void }) {
   return (
     <>
       <h2>{TEXT.left}</h2>
-      <div className="clock" role="timer" aria-label={parts.slice(0, 3).map(([k, n]) => `${n} ${form(n, TEXT.units[k])}`).join(', ')}>
+      <div className="clock" role="timer" aria-label={(left < 60_000 ? parts.slice(3) : parts.slice(0, 3)).map(([k, n]) => `${n} ${form(n, TEXT.units[k])}`).join(', ')}>
         {parts.map(([k, n]) => <div key={k} aria-hidden><b>{String(n).padStart(2, '0').split('').map((c, i) => <Digit key={i} v={c} />)}</b><small>{form(n, TEXT.units[k])}</small></div>)}
       </div>
     </>

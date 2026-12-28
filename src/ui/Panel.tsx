@@ -6,7 +6,7 @@ import { usePop } from './usePop';
 export interface Settings { snow: number; fire: number; sound: boolean; quality: 0 | 1 | 2 | null; calm: boolean; theme: ThemeId }
 export const DEFAULTS: Settings = { snow: 0.7, fire: 1, sound: false, quality: null, theme: 'gold', calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const KEY = 'ny2027';
-export function load(): Settings { try { const v = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), sound: false }; return { ...v, theme: themeOf(v.theme).id }; } catch { return DEFAULTS; } }
+export function load(): Settings { try { const v = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>), sound: false }; const num = (x: unknown, d: number, max: number) => (typeof x === 'number' && x >= 0 && x <= max ? x : d); return { theme: themeOf(v.theme).id, sound: false, snow: num(v.snow, DEFAULTS.snow, 1), fire: num(v.fire, DEFAULTS.fire, 2), quality: v.quality === 0 || v.quality === 1 || v.quality === 2 ? v.quality : null, calm: typeof v.calm === 'boolean' ? v.calm : DEFAULTS.calm }; } catch { return DEFAULTS; } }
 export function save(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* приватний режим */ } }
 
 export function Panel({ s, set, onTheme, onClose }: { s: Settings; set: (p: Partial<Settings>) => void; onTheme: (t: ThemeId) => void; onClose: () => void }) {
