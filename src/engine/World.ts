@@ -79,7 +79,7 @@ export class World {
   // ---------- теми: увесь світ перетікає в інший
   setTheme(id: ThemeId, sec = 2.2) {
     const t = (this.theme = themeOf(id)), from = flat(this.mood as unknown as Theme['mood']), to = flat(t.mood), k = { v: 0 };
-    this.fw.hues = t.fire.hues; this.fw.kinds = t.fire.kinds; this.sound.setPitch(t.pitch); this.onTheme?.(t); this.moodTw?.kill();
+    this.fw.hues = t.fire.hues; this.fw.kinds = t.fire.kinds; this.onTheme?.(t); this.moodTw?.kill();
     if (!sec || this.calm) { mix(to, to, 1, this.mood); this.paint(); return; }
     this.moodTw = gsap.to(k, { v: 1, duration: sec, ease: 'power2.inOut', onUpdate: () => { mix(from, to, k.v, this.mood); this.paint(); } });
     if (WITH_DIGITS.includes(this.phase)) this.sweep();
@@ -271,7 +271,7 @@ export class World {
   /** Напис змінив висоту — підсунути предмети */
   refit() { this.fit(); }
   private onMove = (e: PointerEvent) => { if (e.pointerType !== 'touch') this.ptr.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
-  private onHide = () => { this.last = performance.now(); };
+  private onHide = () => { this.last = performance.now(); this.sound.hush(document.hidden); };
 
   private frame = (now: number) => {
     if (this.stopped) return; this.raf = requestAnimationFrame(this.frame); if (document.hidden) { this.last = now; return; } if (now - this.last < 9.5) return; // на екранах 120–144 Гц вистачає половини кадрів

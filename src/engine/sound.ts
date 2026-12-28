@@ -1,41 +1,35 @@
-/** Звук без файлів: усе синтезується в браузері, тож чужої музики тут немає */
+import fxUrl from '../assets/fx.mp3?url';
+import musicUrl from '../assets/music.mp3?url';
+
+/** У fx.mp3 підряд: чотири вибухи й дзвіночок, кожен на три секунди */
+const SLOT = 3, CHIME = 4;
+
+/**
+ * Звук — два готові файли, завантажуються лише тоді, коли звук увімкнули.
+ * music.mp3: «Щедрик» М. Леонтовича, потім Jingle Bells Дж. Пірпонта, далі по колу. Музика тече потоком і не займає пам'ять.
+ */
 export class Sound {
-  private c: AudioContext | null = null; private out!: GainNode; private rev!: ConvolverNode; private timer = 0; private vol = 0.7; private noise!: AudioBuffer;
-  on = false; private pitch = 1;
-  setPitch(semi: number) { this.pitch = Math.pow(2, semi / 12); }
+  private c: AudioContext | null = null; private out!: GainNode; private fx: AudioBuffer | null = null; private song: HTMLAudioElement | null = null; private playing = 0; private idle = 0; on = false;
   async enable(on: boolean) {
-    this.on = on;
-    if (on && !this.c) this.build();
-    if (!this.c) return;
-    if (on) await this.c.resume().catch(() => undefined);
-    this.out.gain.setTargetAtTime(on ? this.vol : 0, this.c.currentTime, 0.5);
-    clearInterval(this.timer);
-    if (on) { this.phrase(); this.timer = window.setInterval(() => this.phrase(), 7200); }
+    this.on = on; clearTimeout(this.idle);
+    if (on && !this.c) {
+      const c = (this.c = new AudioContext()), a = (this.song = new Audio(musicUrl)), g = c.createGain(); this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination);
+      a.loop = true; g.gain.value = 0.8; c.createMediaElementSource(a).connect(g).connect(this.out); void this.load(c);
+    }
+    const c = this.c; if (!c) return;
+    this.out.gain.setTargetAtTime(on ? 0.75 : 0, c.currentTime, on ? 0.5 : 0.15);
+    if (on) { void c.resume().catch(() => undefined); await this.song?.play().catch(() => undefined); } else this.idle = window.setTimeout(() => { this.song?.pause(); void c.suspend(); }, 900);
   }
-  private build() {
-    const c = (this.c = new AudioContext()); this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination);
-    this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const ir = c.createBuffer(2, c.sampleRate * 3.2, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const a = ir.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2); }
-    this.rev = c.createConvolver(); this.rev.buffer = ir; const w = c.createGain(); w.gain.value = 0.5; this.rev.connect(w).connect(this.out);
-    // вітер
-    const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.7; const g = c.createGain(); g.gain.value = 0.035;
-    const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.07; lg.gain.value = 190; l.connect(lg).connect(f.frequency); l.start(); n.connect(f).connect(g).connect(this.out); n.start();
+  private async load(c: AudioContext) {
+    try { this.fx = await c.decodeAudioData(fxUrl.startsWith('data:') ? Uint8Array.from(atob(fxUrl.slice(fxUrl.indexOf(',') + 1)), (x) => x.charCodeAt(0)).buffer : await (await fetch(fxUrl)).arrayBuffer()); } catch { /* без ефектів — музика однаково грає */ }
   }
-  private bell(freq: number, t: number, v: number) {
-    const c = this.c!; for (const [m, a, len] of [[1, 1, 2.8], [2.01, 0.42, 1.7], [3.9, 0.16, 0.9], [5.4, 0.07, 0.5]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = freq * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(this.out); g.connect(this.rev); o.start(t); o.stop(t + len + 0.1); }
+  private play(slot: number, volume: number, rate = 1, delay = 0) {
+    const c = this.c; if (!c || !this.on || !this.fx || c.state !== 'running' || this.playing > 9) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.fx; s.playbackRate.value = rate; g.gain.value = volume; s.connect(g).connect(this.out); this.playing++; s.onended = () => { this.playing--; g.disconnect(); }; s.start(c.currentTime + delay, slot * SLOT, SLOT - 0.05);
   }
-  private step = 0;
-  /** Тиха колискова: акорд і кілька дзвіночків з його нот, щоразу трохи інакше */
-  private phrase() {
-    const c = this.c; if (!c || !this.on || document.hidden) return; const t = c.currentTime + 0.1, ch = [[220, 277.18, 329.63, 415.3], [185, 220, 277.18, 329.63], [146.83, 220, 277.18, 369.99], [164.81, 246.94, 329.63, 415.3]][this.step++ % 4].map((f) => f * this.pitch);
-    for (const f of ch) { const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = 'triangle'; o.frequency.value = f / 2; o.detune.value = Math.random() * 8 - 4; lp.frequency.value = 700; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 2.4); g.gain.linearRampToValueAtTime(0, t + 8.4); o.connect(lp).connect(g); g.connect(this.out); g.connect(this.rev); o.start(t); o.stop(t + 8.6); }
-    for (let i = 0; i < 6; i++) if (Math.random() < 0.72) this.bell(ch[Math.floor(Math.random() * 4)] * (Math.random() < 0.4 ? 4 : 2), t + i * 1.2 + Math.random() * 0.05, 0.035 + Math.random() * 0.025);
-  }
-  chime() { if (!this.c || !this.on) return; const t = this.c.currentTime; [659.26, 830.61, 987.77, 1318.5].forEach((f, i) => this.bell(f, t + i * 0.09, 0.07)); }
-  boom(power: number, dist: number) {
-    const c = this.c; if (!c || !this.on) return; const t = c.currentTime + Math.min(0.5, dist / 170), v = Math.min(0.5, (0.32 * power * 40) / Math.max(30, dist));
-    const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.4); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75); o.connect(g); g.connect(this.out); g.connect(this.rev); o.start(t); o.stop(t + 0.8);
-    const n = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createGain(); n.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.6); h.gain.setValueAtTime(v * 0.55, t); h.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); n.connect(f).connect(h); h.connect(this.out); h.connect(this.rev); n.start(t, Math.random()); n.stop(t + 1.2);
-  }
-  dispose() { clearInterval(this.timer); void this.c?.close(); this.c = null; }
+  chime() { this.play(CHIME, 0.4); }
+  /** Далекий вибух тихіший, нижчий і долітає пізніше за спалах */
+  boom(power: number, dist: number) { this.play(Math.floor(Math.random() * 4), Math.min(0.5, (13 * power) / Math.max(30, dist)), (0.86 + Math.random() * 0.3) / Math.sqrt(power), Math.min(0.5, dist / 170)); }
+  /** Вкладку сховали — тиша, повернулися — грає далі */
+  hush(hidden: boolean) { const c = this.c; if (!c || !this.on) return; if (hidden) { this.song?.pause(); void c.suspend(); } else { void c.resume(); void this.song?.play().catch(() => undefined); } }
+  dispose() { clearTimeout(this.idle); this.song?.pause(); this.song = null; void this.c?.close(); this.c = null; }
 }

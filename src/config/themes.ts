@@ -15,7 +15,7 @@ export interface Mood {
   flake: RGB; flakes: [number, number, number];
   props: [number, number, number, number, number, number]; bloom: [number];
 }
-export interface Theme { id: ThemeId; name: string; swatch: [string, string, string]; css: { accent: string; top: string; low: string; ink: string; number: string }; mood: Mood; fire: { hues: RGB[]; kinds: BurstKind[]; rate: number }; pitch: number }
+export interface Theme { id: ThemeId; name: string; swatch: [string, string, string]; css: { accent: string; top: string; low: string; ink: string; number: string }; mood: Mood; fire: { hues: RGB[]; kinds: BurstKind[]; rate: number } }
 
 const GOLD: Mood = {
   zenith: [0.0035, 0.005, 0.018], horizon: [0.03, 0.04, 0.115], band: [0.078, 0.037, 0.051], glow: [0.012, 0.03, 0.085], moon: [1, 1, 1], cloud: [0.62],
@@ -28,9 +28,9 @@ const GOLD: Mood = {
 };
 
 export const THEMES: Theme[] = [
-  { id: 'gold', name: 'Золота ніч', swatch: ['#10183c', '#2fe6a4', '#f5c451'], css: { accent: '#f5c451', top: '#ffe09a', low: '#d9992b', ink: '#241503', number: '#ffe3a3' }, mood: GOLD, pitch: 0,
+  { id: 'gold', name: 'Золота ніч', swatch: ['#10183c', '#2fe6a4', '#f5c451'], css: { accent: '#f5c451', top: '#ffe09a', low: '#d9992b', ink: '#241503', number: '#ffe3a3' }, mood: GOLD,
     fire: { rate: 1, kinds: ['peony', 'willow', 'ring', 'double', 'peony', 'palm', 'crackle', 'willow'], hues: [[1, 0.42, 0.07], [1, 0.58, 0.2], [0.12, 0.42, 1], [1, 0.1, 0.14], [0.42, 0.2, 1], [0.1, 0.95, 0.42], [1, 0.2, 0.55], [0.75, 0.85, 1]] } },
-  { id: 'winter', name: 'Зимова магія', swatch: ['#0b3558', '#8edbff', '#f5f8ff'], css: { accent: '#9fe2ff', top: '#e6f8ff', low: '#6cbfe8', ink: '#04202f', number: '#dff5ff' }, pitch: 5,
+  { id: 'winter', name: 'Зимова магія', swatch: ['#0b3558', '#8edbff', '#f5f8ff'], css: { accent: '#9fe2ff', top: '#e6f8ff', low: '#6cbfe8', ink: '#04202f', number: '#dff5ff' },
     fire: { rate: 0.55, kinds: ['willow', 'ring', 'peony', 'willow'], hues: [[0.35, 0.75, 1], [0.8, 0.92, 1], [0.2, 0.5, 1], [0.55, 1, 0.95], [0.6, 0.5, 1]] },
     mood: { ...GOLD, zenith: [0.002, 0.012, 0.034], horizon: [0.03, 0.12, 0.2], band: [0.03, 0.12, 0.15], glow: [0.01, 0.07, 0.12], moon: [0.9, 1.15, 1.35], cloud: [0.35],
       aurora: [...x('#38f5e0'), ...x('#3c8bff'), ...x('#7df3ff'), ...x('#5b7bff'), ...x('#a8fff0'), ...x('#7fb8ff')], auroraPower: [1.45],
@@ -39,7 +39,7 @@ export const THEMES: Theme[] = [
       needle: [1.5, 1.9, 2.3], needleGlow: [0, 0.006, 0.012], bulbs: [0.5, 0.85, 1, 0.9, 0.96, 1, 0.3, 0.62, 1, 0.7, 0.92, 1, 0.95, 0.98, 1],
       balls: [...x('#d9f2ff'), ...x('#4aa3e0'), ...x('#ffffff'), ...x('#1f6fb8'), ...x('#bfe6ff')], star: x('#7fd4ff', 1.1), warm: x('#8fd0ff', 30),
       flakes: [1.6, 0, 0], props: [1, 0, 1, 0, 0, 0], bloom: [0.46] } },
-  { id: 'cyber', name: 'Кіберніч', swatch: ['#140a3a', '#ff2fa0', '#19e3ff'], css: { accent: '#19e3ff', top: '#8ff4ff', low: '#0fb0dc', ink: '#02131c', number: '#a6f6ff' }, pitch: -4,
+  { id: 'cyber', name: 'Кіберніч', swatch: ['#140a3a', '#ff2fa0', '#19e3ff'], css: { accent: '#19e3ff', top: '#8ff4ff', low: '#0fb0dc', ink: '#02131c', number: '#a6f6ff' },
     fire: { rate: 0.9, kinds: ['ring', 'double', 'crackle', 'ring', 'peony'], hues: [[1, 0.06, 0.45], [0.03, 0.75, 1], [0.45, 0.1, 1], [0.1, 1, 0.65]] },
     mood: { ...GOLD, zenith: [0.006, 0.002, 0.026], horizon: [0.09, 0.012, 0.13], band: [0.36, 0.03, 0.22], glow: [0.05, 0.01, 0.13], moon: [1.3, 0.55, 1.2], cloud: [0.5],
       aurora: [...x('#ff2fa0'), ...x('#5a1dff'), ...x('#19e3ff'), ...x('#7a2bff'), ...x('#ff4fd8'), ...x('#19e3ff')], auroraPower: [0.5],
@@ -48,7 +48,7 @@ export const THEMES: Theme[] = [
       needle: [0.55, 0.32, 1.5], needleGlow: [0.018, 0.002, 0.05], bulbs: [1, 0.1, 0.55, 0.05, 0.8, 1, 0.5, 0.15, 1, 1, 0.1, 0.55, 0.1, 1, 0.75],
       balls: [...x('#ff2fa0'), ...x('#19e3ff'), ...x('#7a2bff'), ...x('#19e3ff'), ...x('#ff6fd0')], star: x('#19e3ff', 1.8), warm: x('#ff3fb0', 26),
       flake: [0.35, 0.85, 1], flakes: [0.7, 1, 0.15], props: [0, 1, 0, 0, 0, 0], bloom: [0.55] } },
-  { id: 'tale', name: 'Різдвяна казка', swatch: ['#3a1030', '#c4132f', '#ffd27a'], css: { accent: '#ffcf7a', top: '#ffe9bd', low: '#e0a040', ink: '#3a0c10', number: '#ffe6bb' }, pitch: 3,
+  { id: 'tale', name: 'Різдвяна казка', swatch: ['#3a1030', '#c4132f', '#ffd27a'], css: { accent: '#ffcf7a', top: '#ffe9bd', low: '#e0a040', ink: '#3a0c10', number: '#ffe6bb' },
     fire: { rate: 0.45, kinds: ['willow', 'heart', 'peony'], hues: [[1, 0.4, 0.08], [1, 0.12, 0.12], [1, 0.62, 0.25], [0.2, 0.9, 0.35]] },
     mood: { ...GOLD, zenith: [0.012, 0.006, 0.03], horizon: [0.11, 0.045, 0.12], band: [0.4, 0.15, 0.09], glow: [0.09, 0.03, 0.07], moon: [1.25, 1.05, 0.75], cloud: [0.85], auroraPower: [0.12],
       fog: x('#321a3f'), key: x('#c2b2ff', 1.2), hemi: x('#6a3f86', 0.55), ground: [1.05, 0.93, 1], ice: [1.5, 0.95, 1.3],
@@ -56,7 +56,7 @@ export const THEMES: Theme[] = [
       needle: [1.05, 1.15, 0.9], bulbs: [1, 0.55, 0.16, 1, 0.16, 0.08, 1, 0.68, 0.3, 0.2, 0.9, 0.3, 1, 0.55, 0.16],
       balls: [...x('#c4132f'), ...x('#ffbf4a'), ...x('#c4132f'), ...x('#f3e7d2'), ...x('#1d7a46')], star: x('#ffa530', 1.3), warm: x('#ff8a30', 62),
       flakes: [1.35, 0, 0], props: [1, 0, 0, 1, 0, 0], bloom: [0.46] } },
-  { id: 'fest', name: 'Фестиваль салютів', swatch: ['#24105a', '#ff5a3c', '#ffd23c'], css: { accent: '#ffc83a', top: '#ffe48a', low: '#ff9a2c', ink: '#2a0f02', number: '#fff0c0' }, pitch: 7,
+  { id: 'fest', name: 'Фестиваль салютів', swatch: ['#24105a', '#ff5a3c', '#ffd23c'], css: { accent: '#ffc83a', top: '#ffe48a', low: '#ff9a2c', ink: '#2a0f02', number: '#fff0c0' },
     fire: { rate: 3.6, kinds: ['peony', 'double', 'palm', 'crackle', 'ring', 'willow', 'heart'], hues: [[1, 0.1, 0.12], [1, 0.45, 0.05], [1, 0.8, 0.15], [0.1, 0.95, 0.35], [0.1, 0.45, 1], [0.5, 0.15, 1], [1, 0.15, 0.6]] },
     mood: { ...GOLD, zenith: [0.006, 0.003, 0.022], horizon: [0.06, 0.02, 0.13], band: [0.17, 0.05, 0.1], glow: [0.04, 0.012, 0.1], cloud: [0.95], auroraPower: [0],
       fog: x('#1d1040'), key: x('#a596ff', 0.95), hemi: x('#4a2f96', 0.5), ice: [1.2, 0.9, 1.6],
