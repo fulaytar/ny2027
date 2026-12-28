@@ -19,7 +19,7 @@ export function App() {
   const [phase, setPhase] = useState<Phase>('intro'), [open, setOpen] = useState<'panel' | 'menu' | null>(null), [s, setS] = useState<Settings>(load), [gl, setGl] = useState(true), [ready, setReady] = useState(false), [hinted, setHinted] = useState(false);
   const [letter, setLetter] = useState<Letter | null>(() => decode(location.hash)), [guest, setGuest] = useState(letter !== null), [theme, setTheme] = useState<ThemeId>(letter?.theme ?? s.theme);
   const [wish, setWish] = useState<string | null>(null), [gift, setGift] = useState<number | null>(null), [seen, setSeen] = useState<number[]>([]), [garland, setGarland] = useState(0), [lit, setLit] = useState(true), [shown, setShown] = useState(false);
-  const first = useRef({ s, theme }), at = useRef<Tab>('hero');
+  const first = useRef({ s, theme }), at = useRef<Tab>('hero'), before = useRef<Tab>('hero');
 
   useEffect(() => {
     paintUi(first.current.theme); let w: World | null = null, ro: ResizeObserver | null = null, gone = false; const f = first.current;
@@ -34,7 +34,7 @@ export function App() {
     boot().catch((e) => { console.warn(e); setGl(false); setReady(true); setPhase('hero'); });
     return () => { gone = true; ro?.disconnect(); w?.dispose(); world.current = null; };
   }, []);
-  useEffect(() => { if ((SCENES as readonly string[]).includes(phase)) at.current = phase as Tab; if (phase === 'gifts') return; setGift(null); setSeen([]); }, [phase]);
+  useEffect(() => { if ((SCENES as readonly string[]).includes(phase)) { at.current = phase as Tab; if (phase !== 'greet') before.current = phase as Tab; } if (phase === 'gifts') return; setGift(null); setSeen([]); }, [phase]);
 
   const set = useCallback((p: Partial<Settings>) => setS((c) => {
     const n = { ...c, ...p }, w = world.current; save(n); if (!w) return n;
@@ -50,10 +50,10 @@ export function App() {
   const pointer = usePointer(world, hit, step);
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') world.current?.cancelShow(); if ((e.target as HTMLElement).closest('.pop,.maker,dialog')) return; if (e.key === 'ArrowDown' || e.key === 'PageDown') step(1); else if (e.key === 'ArrowUp' || e.key === 'PageUp') step(-1); else return; e.preventDefault(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { const w = world.current; w?.cancelShow(); if (w?.phase === 'greet' && !document.querySelector('.pop,dialog')) go(before.current); } if ((e.target as HTMLElement).closest('.pop,.maker,dialog')) return; if (e.key === 'ArrowDown' || e.key === 'PageDown') step(1); else if (e.key === 'ArrowUp' || e.key === 'PageUp') step(-1); else return; e.preventDefault(); };
     let sum = 0, last = 0; const wheel = (e: WheelEvent) => { const w = world.current; if (!w || (e.target as HTMLElement).closest('.maker,.pop,dialog')) return; if (w.phase === 'tree') { w.zoom(Math.exp(-e.deltaY * 0.0012)); return; } if (e.timeStamp - last > 260) sum = 0; last = e.timeStamp; sum += e.deltaY; if (Math.abs(sum) > 90) { step(Math.sign(sum)); sum = 0; } };
     addEventListener('keydown', key); addEventListener('wheel', wheel, { passive: true }); return () => { removeEventListener('keydown', key); removeEventListener('wheel', wheel); };
-  }, [step]);
+  }, [step, go]);
 
   // відкрили інше привітання в тій самій вкладці
   useEffect(() => { const f = () => { if (decode(location.hash)) location.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -80,7 +80,7 @@ export function App() {
       <Scenery id="hero" phase={phase} kind="low">
         {guest && letter ? <><h1>{letter.to ? <><span>{letter.to},</span><span>{TEXT.letter.heading}</span></> : TEXT.letter.heading[0].toUpperCase() + TEXT.letter.heading.slice(1)}</h1><p>{letter.from ? `${TEXT.letter.by}: ${letter.from}` : TEXT.letter.lead}</p></>
           : <><h1>{TEXT.title.map((x) => <span key={x}>{x}</span>)}</h1><p>{gl ? TEXT.lead : TEXT.noGl}</p></>}
-        {gl && <div className="row">{guest && letter ? <button type="button" className="main" onClick={() => go('letter')}>{TEXT.letter.read}</button> : <button type="button" className="main" onClick={() => go('count')}>{TEXT.open}</button>}<button type="button" className="second" onClick={() => world.current?.salute()}>{TEXT.salute}</button></div>}
+        {gl && <div className="row">{guest && letter ? <button type="button" className="main" onClick={() => go('letter')}>{TEXT.letter.read}</button> : <button type="button" className="main" onClick={() => go('count')}>{TEXT.open}</button>}<button type="button" className="second round" aria-label={TEXT.salute} title={TEXT.salute} onClick={() => world.current?.salute()}><Icon d={I.salute} /></button></div>}
         {!gl && guest && letter && <p>{letter.text} {letter.from}</p>}
       </Scenery>
 
@@ -105,7 +105,7 @@ export function App() {
         <div className="row"><div className="chips" role="group" aria-label={TEXT.gifts.open}>{GIFTS.map((g, i) => <button key={g.title} type="button" aria-label={`${TEXT.gifts.open} ${i + 1}`} aria-pressed={seen.includes(i)} onClick={() => { world.current?.openGift(i); openGift(i); }}>{i + 1}</button>)}</div>{next('greet')}</div>
       </Scenery>
 
-      <Scenery id="greet" phase={phase} kind="mid"><Greet theme={theme} onTheme={mood} world={() => world.current} onLook={(l) => { setLetter(l); go('letter'); }} /></Scenery>
+      <Scenery id="greet" phase={phase} kind="mid"><Greet theme={theme} onTheme={mood} world={() => world.current} onClose={() => go(before.current)} onNext={() => go('finale')} onLook={(l) => { setLetter(l); go('letter'); }} /></Scenery>
 
       <Scenery id="letter" phase={phase} kind="mid">{letter && phase === 'letter' && <Reading letter={letter} own={!guest} onWorld={() => go('hero')} onAnswer={() => go('greet')} />}</Scenery>
 

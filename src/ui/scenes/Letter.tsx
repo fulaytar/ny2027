@@ -8,7 +8,7 @@ import { I, Icon, ThemePick } from '../bits';
 
 const T = TEXT.greet;
 /** Конструктор привітання: усе вміщується в посилання, нічого нікуди не надсилається */
-export function Greet({ theme, onTheme, onLook, world }: { theme: ThemeId; onTheme: (t: ThemeId) => void; onLook: (l: Letter) => void; world: () => World | null }) {
+export function Greet({ theme, onTheme, onLook, onClose, onNext, world }: { onClose: () => void; onNext: () => void; theme: ThemeId; onTheme: (t: ThemeId) => void; onLook: (l: Letter) => void; world: () => World | null }) {
   const [to, setTo] = useState(''), [from, setFrom] = useState(''), [tone, setTone] = useState(0), [n, setN] = useState(0), [text, setText] = useState(TONES[0].texts[0]), [note, setNote] = useState(''), [img, setImg] = useState<{ url: string; file: File } | null>(null), [busy, setBusy] = useState(false);
   const pick = (t: number, k: number) => { setTone(t); setN(k); setText(TONES[t].texts[k]); }, letter: Letter = { to, from, text: text.trim() || TONES[tone].texts[n], theme }, url = letterUrl(letter);
   useEffect(() => () => { if (img) URL.revokeObjectURL(img.url); }, [img]);
@@ -16,6 +16,7 @@ export function Greet({ theme, onTheme, onLook, world }: { theme: ThemeId; onThe
   const card = async () => { const w = world(); if (!w || busy) return; setBusy(true); await new Promise((r) => setTimeout(r, 60)); try { const b = await makeCard(w, letter); setImg({ url: URL.createObjectURL(b), file: new File([b], 'novyi-rik-2027.jpg', { type: 'image/jpeg' }) }); } finally { setBusy(false); } };
   return (
     <form className="maker" onSubmit={(e) => { e.preventDefault(); onLook(letter); }}>
+      <button type="button" className="x" aria-label={T.close} onClick={onClose}><Icon d={I.close} /></button>
       <h2>{T.title}</h2>
       <p>{T.lead}</p>
       <div className="two">
@@ -36,6 +37,7 @@ export function Greet({ theme, onTheme, onLook, world }: { theme: ThemeId; onThe
         <a href={shareTo.whatsapp(url, T.invite)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon d={I.whatsapp} fill /></a>
         <a href={shareTo.facebook(url)} target="_blank" rel="noopener noreferrer" aria-label="Facebook"><Icon d={I.facebook} fill /></a>
       </div>
+      <button type="button" className="onward" onClick={onNext}>{TEXT.next}: {TEXT.scenes.finale.toLowerCase()}</button>
       {note === 'link' && <label className="text">{T.copyFail}<input readOnly value={url} onFocus={(e) => e.target.select()} /></label>}
       <span className="sr" role="status">{note === T.copied ? note : ''}</span>
       {img && <Card img={img} onClose={() => setImg(null)} />}

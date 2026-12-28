@@ -119,7 +119,7 @@ export class World {
     }
     if (s === 'globe') { const d = t ? Math.max(17.5, this.far(5.6, 0.74)) : low ? 17 : 15.5; return { p: V(0, 4, d), l: V(t ? 0 : -3.1 * Math.min(1.2, this.w / this.h / 1.6), t ? 3.4 : 3.1, 0) }; }
     if (s === 'gifts') { const d = t ? this.far(6.4, 0.86) : Math.max(19, this.far(13.6, 0.66)); return t ? { p: V(0, 8.5, d), l: V(0, 2.2, 0) } : { p: V(0, 5.6, d), l: V(0, 1.4, 0) }; }
-    if (t) { const d = this.far(W, 1 / 1.1) * (s === 'themes' ? 1.06 : 1); return { p: V(0, (s === 'themes' ? 4.6 : 3.1) + d * 0.035, d), l: V(0, 3.1 + d * 0.012, 0) }; }
+    if (t) { const d = this.far(W, 1 / 1.1) * (s === 'themes' ? 1.06 : 1) * (this.back[s] ?? 1); return { p: V(0, (s === 'themes' ? 4.6 : 3.1) + d * 0.035, d), l: V(0, 3.1 + d * 0.012, 0) }; }
     const d = Math.max(17.5, this.far(W, 1 / (low ? 2.5 : s === 'themes' ? 2.15 : 1.8))) * (this.back[s] ?? 1);
     return s === 'themes' ? { p: V(-7, 6.4, d), l: V(1.4, 4.2, -2) } : s === 'finale' ? { p: V(2.4, 2.7, d * 1.04), l: V(2, 3.2, 0) } : { p: V(-0.4, 2.7, d), l: V(0.9, 2.95, 0) };
   }
@@ -127,8 +127,8 @@ export class World {
     this.cam.clearViewOffset(); 
     for (const s of [...SCENES, 'letter'] as Scene[]) {
       if (SKY.includes(s) || (!this.tall && (s === 'tree' || s === 'globe'))) { this.lift[s] = 0; continue; }
-      const g = this.tree.group.position, roomy = !this.tall && WITH_DIGITS.includes(s); this.back[s] = 1;
-      for (let i = 0; i < 12; i++) {
+      const g = this.tree.group.position, roomy = WITH_DIGITS.includes(s); this.back[s] = 1;
+      for (let i = 0; i < (this.tall ? 7 : 12); i++) {
       const h = this.at(s); this.cam.position.copy(h.p); this.cam.lookAt(h.l); this.cam.updateMatrixWorld();
       const foot = V(s === 'tree' ? this.tree.group.position.x : 0, -0.15, s === 'gifts' ? (this.tall ? 3.2 : 1.8) : s === 'tree' ? this.tree.group.position.z + 2 : 0).project(this.cam).y;
       this.lift[s] = Math.max(0, (0.5 - foot / 2) * this.h + 12 - (this.textTop?.(s) ?? this.h));
@@ -223,10 +223,10 @@ export class World {
     const sky = this.pose.p.z < 0, t = this.tall, W = t ? 11 : sky ? 34 : 27, cx = sky ? (this.phase === 'greet' ? -12 : t ? -5 : 0) : t ? 0 : -3, y = sky ? 30 : t ? 27 : 19, z = sky ? -66 : -50, n = 7;
     for (const s of [-0.5, 0.5]) this.fw.launch(V(cx + s * W, y, z), 0, 1.15, 'peony', undefined, 0.28);
     for (let i = 0; i < n; i++) this.fw.launch(V(cx + ((i / (n - 1)) * 2 - 1) * W, y - 2 + Math.sin((i / (n - 1)) * Math.PI) * 5, z - (i % 2) * 6), 0.35 + i * 0.13, 1.05, undefined, undefined, 0.6);
-    this.fw.launch(V(cx, sky ? y + 2 : y - 0.5, z + 4), 1.7, sky ? 1.7 : t ? 1 : 1.15, 'heart', undefined, 0.6);
+    this.fw.launch(V(cx, sky ? y + 2 : t ? y - 3.5 : y - 0.5, z + 4), 1.7, sky ? 1.7 : t ? 1 : 1.15, 'heart', undefined, 0.6);
   }
   /** Опівночі: двадцять секунд безперервного салюту */
-  celebrate() { this.sound.chime(); this.salute(); this.party?.kill(); this.party = gsap.timeline(); for (let i = 1; i < 12; i++) this.party.add(() => this.volley(this.calm ? 2 : 6), i * 1.7); }
+  celebrate() { this.sound.chime(); this.salute(); this.party?.kill(); this.party = gsap.timeline(); for (let i = 1; i < (this.tall ? 7 : 12); i++) this.party.add(() => this.volley(this.calm ? 2 : 6), i * 1.7); }
   private aim(cx: number, cy: number) { const b = this.canvas.getBoundingClientRect(); this.ray.layers.enableAll(); this.ray.setFromCamera(new THREE.Vector2(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1), this.cam); return this.ray; }
   tap(cx: number, cy: number): Hit {
     const ray = this.aim(cx, cy), p = this.phase;
