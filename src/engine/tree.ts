@@ -54,7 +54,7 @@ export function createTree(env: THREE.Texture, time: { value: number }, q: numbe
   const uOn = { value: 1 }, uPal = { value: Array.from({ length: 5 }, () => new THREE.Color()) };
   const bulbs = new THREE.Points(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uPx: px, uOn, uPal },
     vertexShader: `attribute vec2 s;attribute float k;uniform vec3 uPal[5];uniform float uTime,uPx,uOn;varying vec3 c;void main(){vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;
-      float tw=.62+.38*sin(uTime*1.7+s.x*6.283);float on=smoothstep(0.,.12,uOn*1.12-position.y/${H.toFixed(1)});c=uPal[int(k+.5)]*tw*s.y*on;gl_PointSize=.62*uPx*projectionMatrix[1][1]*420./-m.z;}`,
+      float tw=.62+.38*sin(uTime*1.7+s.x*6.283);float on=smoothstep(0.,.12,uOn*1.12-position.y/${H.toFixed(1)});c=uPal[int(k+.5)]*tw*s.y*on;gl_PointSize=.62*min(1.,length(modelMatrix[0].xyz)*1.06)*uPx*projectionMatrix[1][1]*420./-m.z;}`,
     fragmentShader: `varying vec3 c;void main(){float k=max(0.,1.-length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(c*(k*k*k*.55+pow(k,14.)*9.)+vec3(1.,.9,.75)*pow(k,26.)*4.*c.r,1.);}` }));
   bulbs.frustumCulled = false; group.add(bulbs);
 

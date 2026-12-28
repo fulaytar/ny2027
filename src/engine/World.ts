@@ -291,7 +291,7 @@ export class World {
   private remember() { try { sessionStorage.setItem('ny2027-q', JSON.stringify([this.quality, this.scale])); } catch { /* приватний режим */ } }
   /** Нахил телефона замість миші */
   tilt(x: number, y: number) { this.ptr.set(clamp(x, -1, 1), clamp(y, -1, 1)); }
-  private apply(q: Quality, scale: number) { this.quality = q; this.scale = scale; this.bloom.enabled = q > 0; this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = q > 1 ? 4 : q ? 2 : 0; this.resize(); }
+  private apply(q: Quality, scale: number) { this.quality = q; this.scale = scale; this.goat.quality = q; this.bloom.enabled = q > 0; this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = q > 1 ? 4 : q ? 2 : 0; this.resize(); }
   resize() {
     const e = this.canvas.parentElement!; this.w = Math.max(1, e.clientWidth); this.h = Math.max(1, e.clientHeight);
     const pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][this.quality]) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); this.composer.setPixelRatio(pr); this.composer.setSize(this.w, this.h);
