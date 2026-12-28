@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { THEMES, themeOf, type Theme, type ThemeId } from '../config/themes';
+import { SCENES, type Phase, type Scene } from '../config/scenes';
 import { createSky } from './sky';
 import { createForest, createLand, heightAt, snowMaterial } from './land';
 import { createDigits, studioEnv } from './digits';
@@ -19,9 +20,6 @@ import { flat, mix, type Flat } from './mood';
 import { Sound } from './sound';
 import { clamp, smooth } from './util';
 
-export const SCENES = ['hero', 'count', 'themes', 'tree', 'globe', 'gifts', 'greet', 'finale'] as const;
-export type Scene = (typeof SCENES)[number] | 'letter';
-export type Phase = Scene | 'intro' | 'flight' | 'show';
 export type Quality = 0 | 1 | 2;
 export type Hit = { kind: 'ball'; i: number } | { kind: 'gift'; i: number } | { kind: 'globe' | 'digits' | 'sky' };
 interface Pose { p: THREE.Vector3; l: THREE.Vector3 }
@@ -41,13 +39,13 @@ export class World {
   private ground: THREE.MeshStandardMaterial; private key = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight('#fff', '#0a0c1e', 1); private warm = new THREE.PointLight('#fff', 1, 30, 1.7);
   private pose: Pose = { p: V(0, 26, 60), l: V(0, 78, -120) }; private ptr = new THREE.Vector2(); private sway = new THREE.Vector2(); private ray = new THREE.Raycaster();
   private raf = 0; private last = 0; private tl: gsap.core.Timeline | null = null; private party: gsap.core.Timeline | null = null; private moodTw: gsap.core.Tween | null = null; private nextAuto = 3;
-  private slow = 0; private odd = false; private scale = 1; private auto = true; private calm = false; private fireLevel = 1; private snowLevel = 0.7; quality: Quality = 2;
+  private slow = 0; private odd = false; private mobile = false; private scale = 1; private auto = true; private calm = false; private fireLevel = 1; private snowLevel = 0.7; quality: Quality = 2;
   private w = 1; private h = 1; private ro: ResizeObserver; private stopped = false; private t0 = 0; private target: Scene = 'hero';
-  private lift: Partial<Record<Scene, number>> = {}; private liftNow = 0; private orbit = { a: 0, v: 0, tilt: 0.12, zoom: 1, z: 1 }; private garland: number[] | null = null; private lit = 1;
+  private lift: Partial<Record<Scene, number>> = {}; private back: Partial<Record<Scene, number>> = {}; private liftNow = 0; private orbit = { a: 0, v: 0, tilt: 0.12, zoom: 1, z: 1 }; private garland: number[] | null = null; private lit = 1;
   theme: Theme = THEMES[0]; private mood: Flat = flat(THEMES[0].mood);
 
   constructor(private canvas: HTMLCanvasElement, opts: { calm: boolean; mobile: boolean; theme: ThemeId }) {
-    this.calm = opts.calm; const mob = opts.mobile;
+    this.calm = opts.calm; const mob = (this.mobile = opts.mobile);
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.setClearColor('#070914');
     const env = studioEnv(r); this.scene.fog = new THREE.FogExp2('#0d1533', 0.005);
@@ -66,7 +64,6 @@ export class World {
     this.scene.add(this.key, front, this.hemi, this.boomLight); this.tree.group.add(this.warm); this.warm.position.set(0, 3, 8); this.cam.layers.enable(1);
     this.setTheme(opts.theme, 0); this.build(); this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas.parentElement!); this.resize();
     addEventListener('pointermove', this.onMove, { passive: true }); document.addEventListener('visibilitychange', this.onHide);
-    this.t0 = this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
 
   private build() {
@@ -123,16 +120,21 @@ export class World {
     if (s === 'globe') { const d = t ? Math.max(17.5, this.far(5.6, 0.74)) : low ? 17 : 15.5; return { p: V(0, 4, d), l: V(t ? 0 : -3.1 * Math.min(1.2, this.w / this.h / 1.6), t ? 3.4 : 3.1, 0) }; }
     if (s === 'gifts') { const d = t ? this.far(6.4, 0.86) : Math.max(19, this.far(13.6, 0.66)); return t ? { p: V(0, 8.5, d), l: V(0, 2.2, 0) } : { p: V(0, 5.6, d), l: V(0, 1.4, 0) }; }
     if (t) { const d = this.far(W, 1 / 1.1) * (s === 'themes' ? 1.06 : 1); return { p: V(0, (s === 'themes' ? 4.6 : 3.1) + d * 0.035, d), l: V(0, 3.1 + d * 0.012, 0) }; }
-    const d = Math.max(17.5, this.far(W, 1 / (low ? 2.5 : s === 'themes' ? 2.15 : 1.8)));
+    const d = Math.max(17.5, this.far(W, 1 / (low ? 2.5 : s === 'themes' ? 2.15 : 1.8))) * (this.back[s] ?? 1);
     return s === 'themes' ? { p: V(-7, 6.4, d), l: V(1.4, 4.2, -2) } : s === 'finale' ? { p: V(2.4, 2.7, d * 1.04), l: V(2, 3.2, 0) } : { p: V(-0.4, 2.7, d), l: V(0.9, 2.95, 0) };
   }
   private fit() {
     this.cam.clearViewOffset(); 
     for (const s of [...SCENES, 'letter'] as Scene[]) {
       if (SKY.includes(s) || (!this.tall && (s === 'tree' || s === 'globe'))) { this.lift[s] = 0; continue; }
+      const g = this.tree.group.position, roomy = !this.tall && WITH_DIGITS.includes(s); this.back[s] = 1;
+      for (let i = 0; i < 12; i++) {
       const h = this.at(s); this.cam.position.copy(h.p); this.cam.lookAt(h.l); this.cam.updateMatrixWorld();
       const foot = V(s === 'tree' ? this.tree.group.position.x : 0, -0.15, s === 'gifts' ? (this.tall ? 3.2 : 1.8) : s === 'tree' ? this.tree.group.position.z + 2 : 0).project(this.cam).y;
       this.lift[s] = Math.max(0, (0.5 - foot / 2) * this.h + 12 - (this.textTop?.(s) ?? this.h));
+      // зірка на верхівці має лишатися в кадрі — у низькому вікні камера трохи відступає
+      if (!roomy || (0.5 - V(g.x, g.y + (this.tree.H + 1.15) * this.tree.group.scale.y, g.z).project(this.cam).y / 2) * this.h - this.lift[s]! > 10) break; this.back[s]! *= 1.05;
+      }
     }
   }
   private set(p: Phase) { this.phase = p; this.onPhase?.(p); }
@@ -155,9 +157,11 @@ export class World {
     }
   }
 
+  /** Усі шейдери готуються до заставки, тож перші польоти не смикаються */
+  async prepare() { this.renderer.setRenderTarget(this.composer.renderTarget1); const p = this.renderer.compileAsync(this.scene, this.cam); this.renderer.setRenderTarget(null); await Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]); }
   /** Заставка: зорі → сяйво → озеро; пил збирається в 2027 */
   start() {
-    this.resize(); const u = this.digits.u, g = this.grade.uniforms.uFade; this.tree.on.value = 0; if (this.calm) return this.settle();
+    this.t0 = this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); this.resize(); const u = this.digits.u, g = this.grade.uniforms.uFade; this.tree.on.value = 0; if (this.calm) return this.settle();
     this.set('intro'); const tl = (this.tl = gsap.timeline()), h = this.at('hero');
     tl.fromTo(g, { value: 1 }, { value: 0, duration: 1.6, ease: 'power1.out' }, 0);
     tl.to(this.pose.p, { ...h.p, duration: 5.4, ease: 'power3.inOut' }, 0.3).to(this.pose.l, { ...h.l, duration: 5.4, ease: 'power3.inOut' }, 0.3);
@@ -192,7 +196,7 @@ export class World {
   // ---------- святкове шоу: 18 секунд, п'ять тем, салют наростає
   show() {
     if (this.phase === 'show') return; const own = this.theme.id, h = this.at('finale'), tl = (this.tl = gsap.timeline()), o = { a: 0 }; this.party?.kill(); this.set('show'); this.sound.chime();
-    const done = () => { this.setTheme(own, 1.6); this.set('finale'); this.onShowEnd?.(); }; this.back = own;
+    const done = () => { this.setTheme(own, 1.6); this.set('finale'); this.onShowEnd?.(); }; this.own = own;
     if (this.calm) { for (let i = 0; i < 4; i++) tl.add(() => this.volley(3), i * 1.2); tl.add(done, 5); return; }
     const R = h.p.distanceTo(V(0, h.p.y, 0)), place = () => { const a = o.a; this.pose.p.set(Math.sin(a) * R * 1.02, h.p.y + 1.6 * Math.sin(Math.abs(a) * 2.2), Math.cos(a) * R * 1.02); this.pose.l.set(h.l.x * (1 - Math.abs(a)), h.l.y + 0.6, 0); };
     tl.to(this.tree.on, { value: 0, duration: 0.7 }, 0).to(this.grade.uniforms.uFade, { value: 0.55, duration: 0.7 }, 0); this.form(tl, false, 0);
@@ -203,8 +207,8 @@ export class World {
     for (let i = 0; i < 13; i++) tl.add(() => { this.volley(2 + Math.floor(i / 3)); this.sweep(); }, 4.2 + i * 0.95);
     tl.add(() => { this.volley(12); this.fw.launch(this.spot(), 0.4, 1.5, 'heart', 0); }, 16.4).add(done, 18.2);
   }
-  onShowEnd?: () => void; private back: ThemeId = 'gold';
-  private stopShow() { this.tl?.kill(); const u = this.digits.u; u.uForm.value = 1; u.uBurst.value = 0; this.digits.gather.value = 1; gsap.to(this.tree.on, { value: this.lit, duration: 0.6 }); gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.4 }); this.setTheme(this.back, 1); }
+  onShowEnd?: () => void; private own: ThemeId = 'gold';
+  private stopShow() { this.tl?.kill(); const u = this.digits.u; u.uForm.value = 1; u.uBurst.value = 0; this.digits.gather.value = 1; gsap.to(this.tree.on, { value: this.lit, duration: 0.6 }); gsap.to(this.grade.uniforms.uFade, { value: 0, duration: 0.4 }); this.setTheme(this.own, 1); }
   cancelShow() { if (this.phase !== 'show') return; this.stopShow(); this.target = 'finale'; const h = this.at('finale'), tl = (this.tl = gsap.timeline()); this.fly(tl, [h.p], h.l, 1.2, 0); this.set('finale'); }
 
   // ---------- салюти
@@ -236,20 +240,27 @@ export class World {
   // ---------- листівка: окремий кадр потрібного розміру
   snapshot(w: number, h: number): HTMLCanvasElement {
     this.moodTw?.progress(1); const fade = this.grade.uniforms.uFade.value as number; this.grade.uniforms.uFade.value = 0;
-    const keep = { p: this.pose.p.clone(), l: this.pose.l.clone(), w: this.w, h: this.h, ph: this.phase, lift: this.liftNow, f: this.digits.u.uForm.value, b: this.digits.u.uBurst.value, g: this.digits.gather.value, on: this.tree.on.value };
+    const keep = { p: this.pose.p.clone(), l: this.pose.l.clone(), w: this.w, h: this.h, ph: this.phase, lift: this.liftNow, f: this.digits.u.uForm.value, b: this.digits.u.uBurst.value, g: this.digits.gather.value, on: this.tree.on.value, tg: this.target };
     this.w = w; this.h = h; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(1); this.composer.setSize(w, h); this.cam.aspect = w / h; this.cam.fov = 38; this.cam.updateProjectionMatrix(); this.px.value = h / 840; this.layout(); this.cam.clearViewOffset();
-    const s = this.at('hero'); this.pose.p.copy(s.p); this.pose.l.copy(s.l); this.phase = 'hero'; this.digits.u.uForm.value = 1; this.digits.u.uBurst.value = 0; this.digits.gather.value = 1; this.tree.on.value = 1; const gl = this.globe.group.visible, gi = this.gifts.group.visible; this.globe.group.visible = this.gifts.group.visible = false;
+    const s = this.at('hero'); this.pose.p.copy(s.p); this.pose.l.copy(s.l); this.phase = 'hero'; this.digits.u.uForm.value = 1; this.digits.u.uBurst.value = 0; this.digits.gather.value = 1; this.tree.on.value = 1; const gl = this.globe.group.visible, gi = this.gifts.group.visible; this.globe.group.visible = this.gifts.group.visible = false; this.target = 'hero';
     for (const [x, y, k] of [[-13, 33, 0], [12, 38, 1], [1, 44, 2]]) this.fw.launch(V(x, y, -52), k * 0.12, 1.05, k === 1 ? 'willow' : 'peony'); const lf = this.lift.hero; this.lift.hero = h * 0.03; this.liftNow = h * 0.03;
     for (let i = 0; i < 40; i++) this.step(0.05, false); this.nextAuto = this.time.value + 2; this.composer.render(0.01);
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h); this.grade.uniforms.uFade.value = fade;
-    this.pose.p.copy(keep.p); this.pose.l.copy(keep.l); this.phase = keep.ph; this.liftNow = keep.lift; this.lift.hero = lf; this.digits.u.uForm.value = keep.f; this.digits.u.uBurst.value = keep.b; this.digits.gather.value = keep.g; this.tree.on.value = keep.on; this.globe.group.visible = gl; this.gifts.group.visible = gi; this.resize(); this.composer.render(0.01); return c;
+    this.pose.p.copy(keep.p); this.pose.l.copy(keep.l); this.phase = keep.ph; this.target = keep.tg; this.liftNow = keep.lift; this.lift.hero = lf; this.digits.u.uForm.value = keep.f; this.digits.u.uBurst.value = keep.b; this.digits.gather.value = keep.g; this.tree.on.value = keep.on; this.globe.group.visible = gl; this.gifts.group.visible = gi; this.resize(); this.composer.render(0.01); return c;
   }
 
   // ---------- налаштування
   setSnow(k: number) { this.snowLevel = k; this.snow.set(k * this.mood.flakes[0]); }
   setFire(k: number) { this.fireLevel = k; }
   setCalm(on: boolean) { this.calm = on; }
-  setQuality(q: Quality | null) { this.auto = q === null; if (q !== null) this.apply(q, 1); }
+  setQuality(q: Quality | null) {
+    this.auto = q === null; if (q !== null) return this.apply(q, 1);
+    try { const [a, b] = JSON.parse(sessionStorage.getItem('ny2027-q') ?? 'null') as [Quality, number]; this.apply(a, b); } catch { this.apply(this.mobile ? 1 : 2, 1); }
+  }
+  /** Що вже підібрали для цього пристрою — щоб після оновлення сторінки не підбирати знову */
+  private remember() { try { sessionStorage.setItem('ny2027-q', JSON.stringify([this.quality, this.scale])); } catch { /* приватний режим */ } }
+  /** Нахил телефона замість миші */
+  tilt(x: number, y: number) { this.ptr.set(clamp(x, -1, 1), clamp(y, -1, 1)); }
   private apply(q: Quality, scale: number) { this.quality = q; this.scale = scale; this.bloom.enabled = q > 0; this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = q > 1 ? 4 : q ? 2 : 0; this.resize(); }
   resize() {
     const e = this.canvas.parentElement!; this.w = Math.max(1, e.clientWidth); this.h = Math.max(1, e.clientHeight);
@@ -263,12 +274,12 @@ export class World {
   private onHide = () => { this.last = performance.now(); };
 
   private frame = (now: number) => {
-    if (this.stopped) return; this.raf = requestAnimationFrame(this.frame); if (document.hidden) { this.last = now; return; }
+    if (this.stopped) return; this.raf = requestAnimationFrame(this.frame); if (document.hidden) { this.last = now; return; } if (now - this.last < 9.5) return; // на екранах 120–144 Гц вистачає половини кадрів
     const raw = (now - this.last) / 1000; this.last = now; this.step(Math.min(raw, 0.05));
     // пристрій не встигає — потроху спрощуємо; у ручному режимі не чіпаємо
     if (this.auto && now - this.t0 > 1500) {
       if (raw > 0.027) this.slow += Math.min(5, raw / 0.027); else this.slow = Math.max(0, this.slow - 0.5);
-      if (this.slow > 45) { this.slow = 0; if (this.scale > 0.75) this.apply(this.quality, this.scale - 0.15); else if (this.quality > 0) this.apply((this.quality - 1) as Quality, 1); else if (this.scale > 0.5) this.apply(0, this.scale - 0.12); }
+      if (this.slow > 45) { this.slow = 0; if (this.scale > 0.75) this.apply(this.quality, this.scale - 0.15); else if (this.quality > 0) this.apply((this.quality - 1) as Quality, 1); else if (this.scale > 0.5) this.apply(0, this.scale - 0.12); this.remember(); }
     }
   };
   /** Один крок світу; окремо від кадру — щоб сцену можна було перевірити в будь-яку мить */
@@ -281,6 +292,8 @@ export class World {
     this.cam.position.set(p.x + this.sway.x * 1.25 * k * sw + Math.sin(t * 0.17) * 0.35 * idle * sw, Math.max(0.7, p.y - this.sway.y * 0.55 * k * sw + Math.sin(t * 0.23) * 0.12 * idle), p.z); this.cam.lookAt(l.x + this.sway.x * 0.35 * k, l.y, l.z);
     const lift = ph === 'flight' && this.target !== 'hero' && WITH_DIGITS.includes(this.target) === false && SKY.includes(this.target) ? 0 : (this.lift[ph === 'show' ? 'finale' : this.target] ?? 0) * (ph === 'show' ? 0.35 : 1);
     this.liftNow += (lift - this.liftNow) * (1 - Math.exp(-dt * 3)); this.cam.setViewOffset(this.w, this.h, 0, this.liftNow, this.w, this.h);
+    // чого не видно — того не малюємо
+    const sky = still && SKY.includes(ph); this.lake.visible = this.tree.group.visible = !sky; const u = this.digits.u; this.digits.group.visible = u.uForm.value > 0.001 || (u.uBurst.value < 0.999 && this.digits.gather.value > 0);
     this.tree.star.rotation.y = t * 0.5 * k; this.tree.halo.material.opacity = (0.8 + Math.sin(t * 1.6) * 0.14 * k) * smooth(0.9, 1, this.tree.on.value); this.warm.intensity = (this.target === 'gifts' || this.target === 'globe' ? 0.25 : 1) * this.tree.on.value * (0.93 + 0.07 * Math.sin(t * 2.3)); this.tree.star.material.emissiveIntensity = 0.12 + 0.88 * smooth(0.85, 1, this.tree.on.value);
     if (this.beams.group.visible) this.beams.step(k ? t : 2); this.globe.step(dt, t);
     // спалахи освітлюють сніг, хмари й лід

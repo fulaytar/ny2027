@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GIFTS, TEXT, WISHES } from './config/content';
 import { GARLANDS, themeOf, type ThemeId } from './config/themes';
-import { SCENES, World, type Hit, type Phase, type Scene } from './engine/World';
+import { SCENES, type Phase, type Scene, type Tab } from './config/scenes';
+import type { Hit, World } from './engine/World';
 import { decode, shareTo, siteUrl, type Letter } from './lib/link';
 import { I, Icon, Scenery, ThemePick } from './ui/bits';
 import { Countdown } from './ui/Countdown';
-import { Menu } from './ui/Menu';
+import { Menu, Rail } from './ui/Menu';
 import { load, Panel, save, type Settings } from './ui/Panel';
 import { Greet, Reading } from './ui/scenes/Letter';
+import { useMotion } from './ui/useMotion';
 import { usePointer } from './ui/usePointer';
 
-type Tab = (typeof SCENES)[number];
 const paintUi = (id: ThemeId) => { const c = themeOf(id).css, r = document.documentElement.style; for (const [k, v] of Object.entries(c)) r.setProperty(`--${k}`, v); };
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLElement>(null), world = useRef<World | null>(null);
-  const [phase, setPhase] = useState<Phase>('intro'), [open, setOpen] = useState<'panel' | 'menu' | null>(null), [s, setS] = useState<Settings>(load), [gl, setGl] = useState(true), [hinted, setHinted] = useState(false);
+  const [phase, setPhase] = useState<Phase>('intro'), [open, setOpen] = useState<'panel' | 'menu' | null>(null), [s, setS] = useState<Settings>(load), [gl, setGl] = useState(true), [ready, setReady] = useState(false), [hinted, setHinted] = useState(false);
   const [letter, setLetter] = useState<Letter | null>(() => decode(location.hash)), [guest, setGuest] = useState(letter !== null), [theme, setTheme] = useState<ThemeId>(letter?.theme ?? s.theme);
   const [wish, setWish] = useState<string | null>(null), [gift, setGift] = useState<number | null>(null), [seen, setSeen] = useState<number[]>([]), [garland, setGarland] = useState(0), [lit, setLit] = useState(true), [shown, setShown] = useState(false);
   const first = useRef({ s, theme }), at = useRef<Tab>('hero');
 
   useEffect(() => {
-    paintUi(first.current.theme); let w: World; const f = first.current;
-    try { w = new World(canvas.current!, { calm: f.s.calm, mobile: matchMedia('(max-width: 820px), (pointer: coarse)').matches, theme: f.theme }); } catch (e) { console.warn(e); setGl(false); setPhase('hero'); return; }
+    paintUi(first.current.theme); let w: World | null = null, ro: ResizeObserver | null = null, gone = false; const f = first.current;
+    const boot = async () => {
+    const { World } = await import('./engine/World'); if (gone) return; w = new World(canvas.current!, { calm: f.s.calm, mobile: matchMedia('(max-width: 820px), (pointer: coarse)').matches, theme: f.theme });
     world.current = w; const el = (n: Scene) => root.current!.querySelector<HTMLElement>(`[data-scene=${n}]`)!;
     w.textTop = (n) => el(n).offsetTop; w.onPhase = setPhase; w.onTheme = (t) => paintUi(t.id); w.onShowEnd = () => setShown(true); w.setSnow(f.s.snow); w.setFire(f.s.fire); w.setQuality(f.s.quality);
     if (import.meta.env.DEV || location.search.includes('qa')) (window as unknown as { world: World }).world = w;
-    const ro = new ResizeObserver(() => w.refit()); root.current!.querySelectorAll('.scene').forEach((x) => ro.observe(x));
-    void document.fonts.ready.then(() => w.start());
-    return () => { ro.disconnect(); w.dispose(); world.current = null; };
+    const W = w; ro = new ResizeObserver(() => W.refit()); root.current!.querySelectorAll('.scene').forEach((x) => ro!.observe(x));
+    await Promise.all([document.fonts.ready, W.prepare()]); if (gone) return; setReady(true); W.start();
+    };
+    boot().catch((e) => { console.warn(e); setGl(false); setReady(true); setPhase('hero'); });
+    return () => { gone = true; ro?.disconnect(); w?.dispose(); world.current = null; };
   }, []);
   useEffect(() => { if ((SCENES as readonly string[]).includes(phase)) at.current = phase as Tab; if (phase === 'gifts') return; setGift(null); setSeen([]); }, [phase]);
 
@@ -40,7 +44,7 @@ export function App() {
   const mood = useCallback((t: ThemeId) => { setTheme(t); set({ theme: t }); world.current?.setTheme(t); }, [set]);
   const go = useCallback((n: Scene) => { setOpen(null); setWish(null); if (n === 'finale') setShown(false); if (n !== 'letter') { setGuest(false); if (location.hash) history.replaceState(null, '', location.pathname + location.search); } world.current?.go(n); }, []);
   const step = useCallback((d: number) => { const p = world.current?.phase; if (p === 'intro' || p === 'flight' || p === 'show' || p === 'letter') return; const n = SCENES[SCENES.indexOf(at.current) + d]; if (n) go(n); }, [go]);
-  const close = useCallback(() => setOpen(null), []), moment = useCallback(() => world.current?.celebrate(), []);
+  const close = useCallback(() => setOpen(null), []), moment = useCallback(() => { const w = world.current; if (!w) return; if (['hero', 'themes', 'tree', 'globe', 'gifts', 'finale'].includes(w.phase)) go('count'); w.celebrate(); }, [go]), sensors = useMotion(world);
   const openGift = useCallback((i: number) => { setGift(i); setSeen((x) => (x.includes(i) ? x : [...x, i])); }, []);
   const hit = useCallback((h: Hit) => { setHinted(true); if (h.kind === 'ball') setWish(WISHES[h.i % WISHES.length]); if (h.kind === 'gift') openGift(h.i); }, [openGift]);
   const pointer = usePointer(world, hit, step);
@@ -68,7 +72,9 @@ export function App() {
       </header>
       {open === 'panel' && <Panel s={{ ...s, theme }} set={set} onTheme={mood} onClose={close} />}
       {open === 'menu' && <Menu now={phase} onGo={go} onClose={close} />}
-      {phase === 'intro' && gl && <button type="button" className="second skip" onClick={() => world.current?.settle()}>{TEXT.skip}</button>}
+      {!ready && <div className="wait" role="status" aria-label={TEXT.wait}><b>2027</b></div>}
+      {gl && ready && phase !== 'intro' && phase !== 'show' && <Rail now={phase} onGo={go} />}
+      {phase === 'intro' && gl && ready && <button type="button" className="second skip" onClick={() => world.current?.settle()}>{TEXT.skip}</button>}
       {phase === 'show' && <button type="button" className="second skip" onClick={() => world.current?.cancelShow()}>{TEXT.show.stop}</button>}
 
       <Scenery id="hero" phase={phase} kind="low">
@@ -92,7 +98,7 @@ export function App() {
         <div className="row">{next('globe')}</div>
       </Scenery>
 
-      <Scenery id="globe" phase={phase} kind="side"><h2>{TEXT.globe.title}</h2><p>{TEXT.globe.lead}</p><div className="row"><button type="button" className="main" onClick={() => world.current?.shake()}>{TEXT.globe.shake}</button>{next('gifts')}</div></Scenery>
+      <Scenery id="globe" phase={phase} kind="side"><h2>{TEXT.globe.title}</h2><p>{TEXT.globe.lead}</p><div className="row"><button type="button" className="main" onClick={() => { sensors(); world.current?.shake(); }}>{TEXT.globe.shake}</button>{next('gifts')}</div></Scenery>
 
       <Scenery id="gifts" phase={phase} kind="foot">
         <div aria-live="polite" className="gift" key={gift}><h2>{gift === null ? TEXT.gifts.title : GIFTS[gift].title}</h2><p>{gift === null ? TEXT.gifts.lead : GIFTS[gift].text}</p></div>

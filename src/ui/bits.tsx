@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { THEMES, type ThemeId } from '../config/themes';
-import type { Scene } from '../engine/World';
+import type { Scene } from '../config/scenes';
 
 export const Icon = ({ d, fill }: { d: string; fill?: boolean }) => <svg viewBox="0 0 24 24" width="21" height="21" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 export const I = {

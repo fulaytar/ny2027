@@ -1,10 +1,9 @@
-import { Color } from 'three';
 import type { BurstKind } from '../engine/particles';
 
 export type ThemeId = 'gold' | 'winter' | 'cyber' | 'tale' | 'fest';
 type RGB = [number, number, number];
 /** Колір із hex у лінійному просторі, k — яскравість */
-const x = (hex: string, k = 1): RGB => { const c = new Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+const x = (hex: string, k = 1): RGB => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return k * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); }) as RGB;
 
 /** Усе, що плавно перетікає між темами: кольори й числа однаковими масивами */
 export interface Mood {
